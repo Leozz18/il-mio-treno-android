@@ -65,8 +65,8 @@ class TripTickProcessorTest {
     }
 
     @Test
-    fun `stop passed only when mancanti negative — no Arrival`() {
-        // Discesa Preganziol (3); treno già partito verso Mogliano → mancanti < 0
+    fun `discesa saltata with twoStopsAwayFired false emits only StopPassed`() {
+        // Discesa Preganziol (3); treno già oltre → mancanti < 0; nessun TwoStopsAway/Arrival
         val t = System.currentTimeMillis()
         val and = andamento(
             mapOf(
@@ -77,20 +77,27 @@ class TripTickProcessorTest {
             ),
         )
         val result = TripTickProcessor.process(
-            session(discesa = "PREGANZIOL", arrival = false, stopPassed = false),
+            session(discesa = "PREGANZIOL", twoStops = false, arrival = false, stopPassed = false),
             and,
         )
         assertTrue(TrainLogic.stopPassed(result.idxDiscesa, result.idxProssima))
-        assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
-        assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.StopPassed })
-        assertFalse(result.flags.arrivalFired)
+        assertEquals(
+            listOf(AlertEvaluator.AlertEvent.StopPassed),
+            result.events.filter {
+                it is AlertEvaluator.AlertEvent.TwoStopsAway ||
+                    it is AlertEvaluator.AlertEvent.Arrival ||
+                    it is AlertEvaluator.AlertEvent.StopPassed
+            },
+        )
         assertTrue(result.flags.stopPassedFired)
+        assertFalse(result.flags.arrivalFired)
+        assertFalse(result.flags.twoStopsAwayFired)
         assertTrue(result.shouldEndTrip)
         assertEquals(TripTickProcessor.EndReason.STOP_PASSED_HANDLED, result.endReason)
     }
 
     @Test
-    fun `arrival only when mancanti exactly zero`() {
+    fun `arrival only when mancanti exactly zero — no TwoStopsAway same tick`() {
         val t = System.currentTimeMillis()
         val and = andamento(
             mapOf(
@@ -102,30 +109,35 @@ class TripTickProcessorTest {
             ),
         )
         val result = TripTickProcessor.process(
-            session(discesa = "VENEZIA MESTRE", arrival = false),
+            session(discesa = "VENEZIA MESTRE", twoStops = false, arrival = false),
             and,
         )
         assertEquals(0, result.idxDiscesa - result.idxProssima)
         assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
+        assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.TwoStopsAway })
         assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.StopPassed })
     }
 
     @Test
-    fun `two stops fires with mancanti 0 as catch-up`() {
+    fun `two stops fires only when mancanti is 1`() {
         val t = System.currentTimeMillis()
-        // Partito fino a Mogliano (4); prossima = Mestre (5); mancanti = 0
+        // Partito fino a Preganziol (3); prossima = Mogliano (4); discesa Mestre (5) → mancanti = 1
         val and = andamento(
             mapOf(
                 0 to { copy(partenzaReale = t) },
                 1 to { copy(partenzaReale = t) },
                 2 to { copy(partenzaReale = t) },
                 3 to { copy(partenzaReale = t) },
-                4 to { copy(partenzaReale = t) },
             ),
         )
-        val result = TripTickProcessor.process(session(twoStops = false, arrival = false), and)
+        val result = TripTickProcessor.process(
+            session(discesa = "VENEZIA MESTRE", twoStops = false, arrival = false),
+            and,
+        )
+        assertEquals(1, result.idxDiscesa - result.idxProssima)
         assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.TwoStopsAway })
-        assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
+        assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
+        assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.StopPassed })
     }
 
     @Test
@@ -220,9 +232,10 @@ class AlertEvaluatorThresholdTest {
     @Test
     fun `arrival exact zero stopPassed when negative`() {
         assertTrue(TrainLogic.twoStopsAway(5, 4)) // mancanti 1
-        assertTrue(TrainLogic.twoStopsAway(5, 5)) // mancanti 0
+        assertTrue(TrainLogic.twoStopsAway(5, 5)) // mancanti 0 (helper); AlertEvaluator lo sopprime se Arrival
+        assertFalse(TrainLogic.twoStopsAway(5, 6)) // mancanti < 0
         assertTrue(TrainLogic.arrivalNext(5, 5))
-        assertFalse(TrainLogic.arrivalNext(5, 6)) // superata → non Arrival
+        assertFalse(TrainLogic.arrivalNext(5, 6))
         assertTrue(TrainLogic.stopPassed(5, 6))
         assertFalse(TrainLogic.stopPassed(5, 5))
     }

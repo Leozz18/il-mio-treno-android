@@ -69,23 +69,31 @@ object AlertEvaluator {
 
         val mancanti = idxDiscesa - idxProssima
 
-        if (TrainLogic.twoStopsAway(idxDiscesa, idxProssima) && !twoStopsAwayFired) {
-            out += AlertEvent.TwoStopsAway
-        }
-
         var arrivalEmitted = false
         if (TrainLogic.arrivalNext(idxDiscesa, idxProssima) && !arrivalFired) {
             out += AlertEvent.Arrival
             arrivalEmitted = true
         }
 
+        var stopPassedEmitted = false
         if (TrainLogic.stopPassed(idxDiscesa, idxProssima) && !stopPassedFired) {
             out += AlertEvent.StopPassed
+            stopPassedEmitted = true
+        }
+
+        // TwoStopsAway solo se non già oltre la discesa e non nello stesso tick di Arrival/StopPassed.
+        val suppressTwoStops = mancanti < 0 || arrivalEmitted || stopPassedEmitted
+        if (!suppressTwoStops &&
+            TrainLogic.twoStopsAway(idxDiscesa, idxProssima) &&
+            !twoStopsAwayFired
+        ) {
+            out += AlertEvent.TwoStopsAway
         }
 
         val dist = gpsDistanceToDiscesaMeters
         if (dist != null && mancanti >= 0 && !arrivato) {
             if (
+                !suppressTwoStops &&
                 dist <= GPS_TWO_STOPS_MAX_METERS &&
                 dist > GPS_ARRIVAL_METERS &&
                 !gpsTwoStopsAwayFired
@@ -94,7 +102,7 @@ object AlertEvaluator {
                     out += AlertEvent.TwoStopsAway
                 }
             }
-            if (dist <= GPS_ARRIVAL_METERS && !arrivalFired && !arrivalEmitted) {
+            if (dist <= GPS_ARRIVAL_METERS && !arrivalFired && !arrivalEmitted && !stopPassedEmitted) {
                 out += AlertEvent.Arrival
             }
         }

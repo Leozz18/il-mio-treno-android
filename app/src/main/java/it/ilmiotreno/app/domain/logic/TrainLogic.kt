@@ -393,11 +393,13 @@ object TrainLogic {
 
     /** Helper avvisi: `mancanti == 1` (mancano due fermate alla discesa). */
     /**
-     * Due fermate (o catch-up): `mancanti <= 1`.
-     * Evita di perdere l'avviso se il polling salta il frame esatto `== 1`.
+     * Due fermate (o catch-up fino a `mancanti == 0`): `0 <= mancanti <= 1`.
+     * Con `mancanti < 0` non si usa: vale [stopPassed] (vedi [AlertEvaluator]).
      */
-    fun twoStopsAway(idxDiscesa: Int, idxProssima: Int): Boolean =
-        idxDiscesa - idxProssima <= 1
+    fun twoStopsAway(idxDiscesa: Int, idxProssima: Int): Boolean {
+        val mancanti = idxDiscesa - idxProssima
+        return mancanti in 0..1
+    }
 
     /**
      * Arrivo: solo se la prossima fermata è esattamente la discesa (`mancanti == 0`).
