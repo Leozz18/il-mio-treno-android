@@ -116,7 +116,7 @@ class AlertNotifier(
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(AlertNotifyPolicy.ONLY_ALERT_ONCE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
@@ -133,6 +133,9 @@ class AlertNotifier(
 
     private fun notify(id: Int, notification: android.app.Notification) {
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        if (AlertNotifyPolicy.shouldCancelBeforeRepublish()) {
+            nm.cancel(id)
+        }
         nm.notify(id, notification)
     }
 

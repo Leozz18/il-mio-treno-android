@@ -400,12 +400,13 @@ object TrainLogic {
         idxDiscesa - idxProssima <= 1
 
     /**
-     * Arrivo / catch-up: `mancanti <= 0` (prossima = discesa oppure già superata).
+     * Arrivo: solo se la prossima fermata è esattamente la discesa (`mancanti == 0`).
+     * Se già superata → [stopPassed], non Arrival.
      */
     fun arrivalNext(idxDiscesa: Int, idxProssima: Int): Boolean =
-        idxDiscesa - idxProssima <= 0
+        idxDiscesa - idxProssima == 0
 
-    /** Discesa già superata secondo gli indici. */
+    /** Discesa già superata secondo gli indici (`mancanti < 0`). */
     fun stopPassed(idxDiscesa: Int, idxProssima: Int): Boolean =
         idxDiscesa - idxProssima < 0
 

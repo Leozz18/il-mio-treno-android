@@ -4,6 +4,7 @@ import android.content.Context
 import it.ilmiotreno.app.data.prefs.AppPreferences
 import it.ilmiotreno.app.domain.model.TrainKey
 import it.ilmiotreno.app.domain.model.TripSessionState
+import it.ilmiotreno.app.notifications.AlertNotifier
 import it.ilmiotreno.app.service.TripMonitorService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -122,6 +123,8 @@ class PersistentTripRepository(
     }
 
     override suspend fun stopTrip() {
+        // "Termina viaggio" utente: cancella anche gli avvisi (non solo la ongoing).
+        AlertNotifier(appContext).cancelAllAlerts()
         clearTripState()
         TripMonitorService.stop(appContext)
     }

@@ -43,6 +43,13 @@ class ViaggiatrenoApi(
 
     private val memoryCache = ConcurrentHashMap<String, MemoryEntry>()
 
+    /**
+     * Ultimo schema diretto che ha funzionato (`"https"` / `"http"`).
+     * Preferito al tentativo successivo su Viaggiatreno.
+     */
+    @Volatile
+    internal var preferredDirectScheme: String? = null
+
     suspend fun cercaTreno(numero: String): List<CorsaAutocomplete> = withContext(Dispatchers.IO) {
         requireNumero(numero)
         withFallback(
@@ -216,12 +223,12 @@ class ViaggiatrenoApi(
     // region HTTP
 
     /**
-     * Su Viaggiatreno: prova HTTPS, poi HTTP cleartext; il chiamante fa fallback Vercel.
-     * Altre basi (es. MockWebServer nei test) restano monoscema.
+     * Su Viaggiatreno: prova HTTPS/HTTP (ultimo schema vincente per primo);
+     * il chiamante fa fallback Vercel. Altre basi (MockWebServer) restano monoscema.
      */
     private fun fetchDirect(path: String, live: Boolean): String {
         val trimmed = directBase.trimEnd('/')
-        val bases = directBasesToTry(trimmed)
+        val bases = directBasesToTry(trimmed, preferredDirectScheme)
         var lastError: Exception? = null
         for (base in bases) {
             val url = "$base/$path"
@@ -233,7 +240,9 @@ class ViaggiatrenoApi(
                     }
                     execute(builder.build())
                 }
-                return validateBody(entry.status, entry.body)
+                val body = validateBody(entry.status, entry.body)
+                preferredDirectScheme = schemeOf(base)
+                return body
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -243,14 +252,24 @@ class ViaggiatrenoApi(
         throw lastError ?: ApiException(ERR_SERVIZIO_RETE)
     }
 
-    internal fun directBasesToTry(trimmedBase: String): List<String> {
+    internal fun directBasesToTry(
+        trimmedBase: String,
+        preferredScheme: String? = preferredDirectScheme,
+    ): List<String> {
         if (!trimmedBase.contains("viaggiatreno.it", ignoreCase = true)) {
             return listOf(trimmedBase)
         }
         val httpsBase = trimmedBase.replaceFirst("http://", "https://")
         val httpBase = trimmedBase.replaceFirst("https://", "http://")
-        return linkedSetOf(httpsBase, httpBase).toList()
+        return when (preferredScheme?.lowercase()) {
+            "http" -> linkedSetOf(httpBase, httpsBase).toList()
+            "https" -> linkedSetOf(httpsBase, httpBase).toList()
+            else -> linkedSetOf(httpsBase, httpBase).toList()
+        }
     }
+
+    internal fun schemeOf(baseUrl: String): String =
+        if (baseUrl.startsWith("https", ignoreCase = true)) "https" else "http"
 
     private fun fetchFallbackJson(params: Map<String, String>, live: Boolean): JsonObject {
         val base = fallbackBase.trimEnd('/').toHttpUrl()

@@ -216,7 +216,8 @@ class TripMonitorService : Service() {
         )
 
         if (result.shouldEndTrip) {
-            endTripAndStop(clearSession = true)
+            // Chiusura automatica: non toccare gli avvisi (StopPassed/Arrival restano).
+            endTripAndStop(clearSession = true, userInitiatedStop = false)
         }
     }
 
@@ -260,15 +261,25 @@ class TripMonitorService : Service() {
         )
     }
 
-    private suspend fun endTripAndStop(clearSession: Boolean) {
+    private suspend fun endTripAndStop(
+        clearSession: Boolean,
+        userInitiatedStop: Boolean = false,
+    ) {
         if (ending) return
         ending = true
         pollJob?.cancel()
         if (clearSession) {
             runCatching { tripRepository.clearTripState() }
         }
-        alertNotifier.cancelAllAlerts()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (TripEndPolicy.cancelAlertNotifications(userInitiatedStop)) {
+            alertNotifier.cancelAllAlerts()
+        }
+        // Sempre: togli solo la notifica ongoing del FGS
+        if (TripEndPolicy.cancelOngoingNotification()) {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.cancel(TripNotificationRenderer.NOTIFICATION_ID_ONGOING)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
         stopSelf()
     }
 
