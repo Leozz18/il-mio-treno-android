@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.IlMioTreno" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_light</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.IlMioTreno.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_train_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.IlMioTreno</item>
+    </style>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Portato 1:1 da icons/icon.svg della PWA -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+        <path
+            android:fillColor="#F5F5F5"
+            android:pathData="M192,72h128c30.93,0 56,25.07 56,56v160c0,30.93 -25.07,56 -56,56H192c-30.93,0 -56,-25.07 -56,-56V128c0,-30.93 25.07,-56 56,-56z" />
+        <path
+            android:fillColor="#111111"
+            android:pathData="M204,128h104c15.46,0 28,12.54 28,28v48c0,15.46 -12.54,28 -28,28H204c-15.46,0 -28,-12.54 -28,-28v-48c0,-15.46 12.54,-28 28,-28z" />
+        <path
+            android:fillColor="#111111"
+            android:pathData="M204,266a22,22 0 1,0 0,44a22,22 0 1,0 0,-44z" />
+        <path
+            android:fillColor="#111111"
+            android:pathData="M308,266a22,22 0 1,0 0,44a22,22 0 1,0 0,-44z" />
+        <path
+            android:fillColor="#F5F5F5"
+            android:pathData="M176,360 L116,452 L156,452 L204,372 Z" />
+        <path
+            android:fillColor="#F5F5F5"
+            android:pathData="M336,360 L396,452 L356,452 L308,372 Z" />
+        <path
+            android:fillColor="#F5F5F5"
+            android:pathData="M84,440h344v24H84z" />
+    </group>
+</vector>

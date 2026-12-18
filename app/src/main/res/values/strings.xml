@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Il mio treno</string>
+    <string name="channel_ongoing_name">Viaggio in corso</string>
+    <string name="channel_ongoing_desc">Notifica persistente silenziosa con progresso del viaggio, prossima fermata, binario e ritardo.</string>
+    <string name="channel_alert_platform_name">Avvisi cambio binario</string>
+    <string name="channel_alert_platform_desc">Avvisi ad alta priorità quando cambia il binario effettivo del treno.</string>
+    <string name="channel_alert_two_stops_name">Avviso 2 fermate alla discesa</string>
+    <string name="channel_alert_two_stops_desc">Promemoria quando mancano due fermate alla tua stazione di discesa.</string>
+    <string name="channel_alert_arrival_name">Avviso arrivo fermata</string>
+    <string name="channel_alert_arrival_desc">Avviso forte a tutto schermo quando la prossima fermata è la tua.</string>
+</resources>
