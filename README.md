@@ -1,62 +1,94 @@
 # Il mio treno — Android
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-purple.svg)](https://kotlinlang.org/)
-[![Platform](https://img.shields.io/badge/Android-8%2B-green.svg)](https://developer.android.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF.svg)](https://kotlinlang.org/)
+[![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
 
-App Android **open source** per seguire i treni in Italia: binario, ritardo, fermate e avvisi di discesa — anche a schermo bloccato.
+**App Android nativa open source** per seguire il tuo treno in tempo reale: binario, ritardo, fermate e avvisi di viaggio — con notifica persistente anche quando cambi app o blocchi lo schermo.
 
-Sister project della PWA: [Leozz18/il-mio-treno](https://github.com/Leozz18/il-mio-treno) · demo web: [il-mio-treno.vercel.app](https://il-mio-treno.vercel.app)
+È la versione nativa della PWA [**il-mio-treno**](https://github.com/Leozz18/il-mio-treno) ([il-mio-treno.vercel.app](https://il-mio-treno.vercel.app)).
 
-> **Disclaimer:** progetto indipendente. Non è affiliato a Trenitalia, RFI o Viaggiatreno. Usa API pubbliche di circolazione.
+| | PWA (web) | Questa app (APK) |
+|---|-----------|------------------|
+| Installazione | Browser / “Aggiungi a schermata Home” | APK sideload |
+| Background | Limiti del browser | Foreground Service + notifica ongoing |
+| Dati orari | Viaggiatreno via proxy | Viaggiatreno diretto + stesso proxy di fallback |
 
 ---
 
-## Cosa fa
+## Cosa fa l’app
 
-- Ricerca treno per numero (corsa del giorno), **binario in cifre grandi**, ritardo, fermate con orari programmati / previsti / effettivi
-- Aggiornamento automatico; avviso + vibrazione se cambia il binario
-- **Modalità viaggio**: scegli dove scendi → avviso a 2 fermate → avviso forte (full-screen) quando la prossima è la tua
-- Notifica **persistente** in background con progresso del viaggio, prossima fermata, binario e ritardo
-- Treni e stazione abituali salvati sul telefono
-- Tabellone partenze per stazione
-- GPS opzionale (solo in foreground) per raffinare posizione / stazione vicina
+- **Cerca il treno** per numero (corsa del giorno), con **binario in grande**, ritardo e **elenco fermate** (orari programmati / previsti / effettivi distinti).
+- **Aggiornamento automatico** (~30 s in viaggio, intervalli adattivi altrimenti).
+- **Avviso + vibrazione** se il binario effettivo cambia.
+- **Modalità viaggio**: scegli salita e discesa → avviso quando **mancano 2 fermate** → avviso forte quando **la prossima è la tua**.
+- **Notifica persistente** con barra di progresso tra salita e discesa (Live Updates su Android 16+ dove disponibile).
+- **Treni abituali** e **tabellone partenze** per stazione (salvati sul telefono).
+- **GPS opzionale** (solo in foreground) per stazione vicina e raffinamento avvisi.
+- Guida **esenzione batteria** per Nothing OS / CMF Phone 2 Pro in Impostazioni.
 
-## Installazione APK
+---
 
-1. Scarica l’APK dalla [pagina Releases](../../releases) (quando pubblicata) oppure compilalo (sotto).
-2. Sul telefono abilita **Installa app sconosciute** per l’app da cui apri il file.
-3. Apri l’APK e conferma.
+## Installazione APK (utenti)
 
-Via USB (debug attivo):
+### Da file (consigliato)
+
+1. Scarica l’ultima release da [Releases](https://github.com/Leozz18/il-mio-treno-android/releases) (quando pubblicata) oppure compila tu (sotto).
+2. Sul telefono: **Impostazioni → Installazione app sconosciute** → abilita per File / Chrome / ecc.
+3. Apri l’APK e installa.
+4. All’avvio: concedi **notifiche** e segui la guida batteria in **Impostazioni** nell’app.
+
+### Con USB (adb)
 
 ```powershell
 adb install -r app-release.apk
 ```
 
-Dopo l’install: concedi **notifiche**; su Nothing OS / CMF segui Impostazioni → guida batteria nell’app.
+---
 
-## Build da sorgente (Windows)
+## Sviluppo — requisiti
 
-Requisiti: **JDK 17+**, Android SDK **35**.
+| Strumento | Versione |
+|-----------|----------|
+| JDK | 17+ |
+| Android SDK | API 35 (`compileSdk` / `targetSdk`) |
+| Gradle | 8.11 (wrapper incluso) |
+
+Opzionale: Android Studio Hedgehog o più recente.
+
+### Windows — prima build
+
+1. Clona il repo:
 
 ```powershell
 git clone https://github.com/Leozz18/il-mio-treno-android.git
 cd il-mio-treno-android
-.\gradlew.bat :app:assembleRelease
+```
+
+2. Crea `local.properties` (non committato):
+
+```properties
+sdk.dir=C\:\\Users\\TUO_UTENTE\\AppData\\Local\\Android\\Sdk
+```
+
+3. Compila e testa:
+
+```powershell
+.\gradlew.bat :app:assembleDebug
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-APK: `app/build/outputs/apk/release/app-release.apk` (~2 MB con R8).
+APK debug: `app\build\outputs\apk\debug\app-debug.apk`  
+APK release (R8, ~2 MB): `.\gradlew.bat :app:assembleRelease`
 
-### Keystore release (opzionale)
+### Keystore per release firmata
 
 ```bash
 keytool -genkeypair -v -keystore release.keystore -alias ilmiotreno \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-`keystore.properties` (non committare):
+File `keystore.properties` (in `.gitignore`):
 
 ```properties
 storeFile=release.keystore
@@ -65,59 +97,77 @@ keyAlias=ilmiotreno
 keyPassword=...
 ```
 
-## Architettura (in breve)
+---
 
-| Pezzo | Scelta |
-|-------|--------|
-| UI | Jetpack Compose Material 3, MVVM/UDF |
-| DI | Koin |
-| Rete | OkHttp → Viaggiatreno diretto, fallback proxy Vercel |
-| Logica | `TrainLogic` = port 1:1 di `js/logica.js` |
-| Stato | StateFlow + DataStore (anche dopo process death) |
-| Background | Foreground Service `specialUse` + notifica ongoing |
-| Android 16+ | Live Updates / ProgressStyle (fallback Compat sotto) |
+## Architettura (sintesi)
 
-Documentazione completa:
+- **UI**: Jetpack Compose Material 3, MVVM/UDF, Koin
+- **Rete**: OkHttp + kotlinx.serialization → [Viaggiatreno](http://www.viaggiatreno.it/) diretto, fallback [`il-mio-treno.vercel.app`](https://il-mio-treno.vercel.app/api/treno)
+- **Logica**: port **1:1** di `js/logica.js` in `TrainLogic` (35 test JVM)
+- **Stato**: `StateFlow` + **DataStore** (sopravvive a process death)
+- **Background**: `TripMonitorService` (FGS `specialUse`), `TripNotificationRenderer`
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — flussi, polling, notifiche, privacy
-- [docs/STEP0_ANALISI.md](docs/STEP0_ANALISI.md) — API Viaggiatreno e modello dati
-- [docs/MANUAL_QA.md](docs/MANUAL_QA.md) — checklist sul telefono
-- [docs/BENCHMARK.md](docs/BENCHMARK.md) — prestazioni
+Dettaglio completo: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**  
+Analisi API e parità PWA: **[docs/STEP0_ANALISI.md](docs/STEP0_ANALISI.md)**
 
-## Permessi
+---
 
-| Permesso | Perché |
+## Permessi Android (perché servono)
+
+| Permesso | Motivo |
 |----------|--------|
-| Internet / rete | Orari Viaggiatreno |
-| Notifiche | Viaggio in corso + avvisi |
-| Vibrazione | Pattern distinti per gli avvisi |
-| Foreground service | Monitoraggio viaggio in background |
-| Full-screen intent | Avviso arrivo a schermo bloccato |
-| Posizione (opzionale) | Solo foreground; senza GPS gli avvisi funzionano comunque |
-| Ignora ottimizzazione batteria | Richiesta guidata (OEM aggressivi tipo Nothing) |
+| `INTERNET` | Orari da Viaggiatreno |
+| `ACCESS_NETWORK_STATE` | Pausa polling offline |
+| `POST_NOTIFICATIONS` | Viaggio in corso e avvisi |
+| `VIBRATE` | Cambio binario / discesa |
+| `FOREGROUND_SERVICE` + `SPECIAL_USE` | Monitoraggio viaggio in background |
+| `USE_FULL_SCREEN_INTENT` | Avviso arrivo su lock screen (dove consentito) |
+| `ACCESS_FINE_LOCATION` | GPS opzionale in foreground (stazione vicina, avvisi) |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Schermata guidata per OEM aggressivi (Nothing/CMF) |
 
-## Open source
+**Non** usiamo `ACCESS_BACKGROUND_LOCATION` di default: il GPS raffina gli avvisi quando l’app è usata o il service è attivo con notifica.
 
-- Licenza: **[MIT](LICENSE)**
-- Come contribuire: **[CONTRIBUTING.md](CONTRIBUTING.md)**
-- Issue e PR benvenute (bug, UX, test, traduzioni)
+---
 
-```text
-app/src/main/java/it/ilmiotreno/app/
-  domain/     # logica pura + modelli
-  data/       # API, DataStore, repository
-  service/    # FGS + polling adattivo
-  notifications/
-  ui/         # Compose
+## Dati e disclaimer
+
+I dati di circolazione provengono dalle **API pubbliche Viaggiatreno** (Trenitalia/RFI).  
+**Il mio treno** non è affiliato a Trenitalia, RFI o Ferrovie dello Stato.  
+Orari e binari possono essere errati o in ritardo rispetto al sistema ufficiale: verifica sempre in stazione.
+
+La posizione GPS **resta sul dispositivo**; non inviamo coordinate a server proprietari (solo chiamate orarie come la PWA).
+
+---
+
+## Test e qualità
+
+```bash
+./gradlew :app:testDebugUnitTest          # logica + API + poller
+./gradlew :benchmark:connectedBenchmarkAndroidTest   # serve device
 ```
+
+- Checklist sul telefono: [docs/MANUAL_QA.md](docs/MANUAL_QA.md)
+- Prestazioni / benchmark: [docs/BENCHMARK.md](docs/BENCHMARK.md)
+- Debug: LeakCanary + StrictMode
+
+---
 
 ## Roadmap / limiti noti
 
-- [ ] Screenshot e release GitHub ufficiali
-- [ ] UI test Compose sui flussi principali
-- [ ] Numeri Macrobenchmark su device reali
-- [ ] Eventuale allineamento continuo con la PWA
+- [ ] Release GitHub con APK firmato in CI
+- [ ] Macrobenchmark numerici su device reale (template in `benchmark/`)
+- [ ] UI test Compose estesi
+- [ ] Icona launcher dedicata (attualmente drawable treno)
+- Traduzione UI: solo **italiano** (come la PWA)
 
-## Privacy
+---
 
-Nessun account. Niente analytics di terze parti nel codice attuale. La posizione resta sul dispositivo. I dati di circolazione arrivano da Viaggiatreno (o dal proxy open source della PWA).
+## Contribuire
+
+Leggi [CONTRIBUTING.md](CONTRIBUTING.md). Pull request benvenute.
+
+---
+
+## Licenza
+
+[MIT](LICENSE) — Copyright (c) 2026 Il mio treno contributors.

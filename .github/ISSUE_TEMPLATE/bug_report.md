@@ -1,23 +1,25 @@
 ---
-name: Bug report
-about: Segnala un problema dell'app Android
+name: Segnalazione bug
+about: Qualcosa non funziona come previsto
 title: "[bug] "
 labels: bug
 ---
 
-**Cosa succede**
+## Cosa è successo
+Descrizione breve del problema.
+
+## Passi per riprodurre
+1. 
+2. 
+3. 
+
+## Comportamento atteso
 
 
-**Cosa ti aspettavi**
-
-
-**Come riprodurre**
-1.
-2.
-
-**Dispositivo**
-- Modello:
+## Dispositivo
+- Modello (es. CMF Phone 2 Pro):
 - Android:
-- Versione app:
+- Versione app (debug/release):
 
-**Log / screenshot** (se utili)
+## Log / screenshot
+Se puoi, allega screenshot o logcat filtrato su `ilmiotreno`.
