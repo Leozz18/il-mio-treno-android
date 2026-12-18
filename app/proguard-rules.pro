@@ -31,4 +31,5 @@
 }
 
 # Koin
--keep class io.insert.koin.** { *; }
+-keep class org.koin.** { *; }
+-dontwarn org.koin.**

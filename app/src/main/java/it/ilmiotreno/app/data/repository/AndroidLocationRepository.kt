@@ -10,14 +10,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import it.ilmiotreno.app.domain.logic.LocationFreshness
 import it.ilmiotreno.app.domain.model.GpsPosizione
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * GPS via [LocationManager] (nessuna dipendenza Play Services).
- * Solo se permesso concesso; last-known + eventuale single update.
+ * GPS via [LocationManager]. Solo fix freschi (≤2 min) e accuracy ≤500 m.
+ * Nessun fallback su last-known vecchio (evita falsi arrivi).
  */
 class AndroidLocationRepository(
     context: Context,
@@ -28,16 +29,20 @@ class AndroidLocationRepository(
     override suspend fun currentPosition(): GpsPosizione? {
         if (!hasLocationPermission()) return null
         val lm = app.getSystemService(LocationManager::class.java) ?: return null
+        val now = System.currentTimeMillis()
 
         val last = bestLastKnown(lm)
-        if (last != null && isFresh(last)) {
+        if (last != null && isUsableLocation(last, now)) {
             return last.toGps()
         }
 
         val fresh = withTimeoutOrNull(SINGLE_UPDATE_TIMEOUT_MS) {
             requestSingleUpdate(lm)
         }
-        return fresh?.toGps() ?: last?.toGps()
+        if (fresh != null && isUsableLocation(fresh, now)) {
+            return fresh.toGps()
+        }
+        return null
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -62,8 +67,10 @@ class AndroidLocationRepository(
         return best
     }
 
-    private fun isFresh(location: Location): Boolean =
-        System.currentTimeMillis() - location.time < FRESH_MAX_AGE_MS
+    private fun isUsableLocation(location: Location, nowMs: Long): Boolean {
+        val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else null
+        return LocationFreshness.isUsable(location.time, accuracy, nowMs)
+    }
 
     private suspend fun requestSingleUpdate(lm: LocationManager): Location? =
         suspendCancellableCoroutine { cont ->
@@ -109,7 +116,8 @@ class AndroidLocationRepository(
                     lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
                 } catch (_: SecurityException) {
                     if (cont.isActive) cont.resume(null)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     if (cont.isActive) cont.resume(null)
                 }
             }
@@ -123,7 +131,6 @@ class AndroidLocationRepository(
     )
 
     companion object {
-        private const val FRESH_MAX_AGE_MS = 60_000L
         private const val SINGLE_UPDATE_TIMEOUT_MS = 8_000L
     }
 }

@@ -3,8 +3,8 @@ package it.ilmiotreno.app.domain.logic
 import it.ilmiotreno.app.domain.model.BinarioStato
 
 /**
- * Regole avvisi da `_pwa_ref/app.js` (`renderBinario`, `renderViaggio`, `aggiornaGpsInfo`).
- * Pattern vibrazione documentati come costanti (ms on/off).
+ * Regole avvisi (PWA + catch-up per polling lento / galleria).
+ * Pattern vibrazione = quelli dei canali notifica (ms on/off).
  */
 object AlertEvaluator {
 
@@ -24,20 +24,23 @@ object AlertEvaluator {
         data class PlatformChanged(val from: String, val to: String) : AlertEvent()
         data object TwoStopsAway : AlertEvent()
         data object Arrival : AlertEvent()
+        /** Discesa già superata (indici / orari) senza aver avvisato in tempo. */
+        data object StopPassed : AlertEvent()
     }
 
     /**
-     * @param previousPlatform binario mostrato in precedenza (`binarioPrecedente`)
+     * @param previousPlatform binario mostrato in precedenza
      * @param currentPlatform stato binario attuale (fermata di salita)
      * @param viaggioActive modalità viaggio attiva
      * @param idxDiscesa indice fermata di discesa
      * @param idxProssima [TrainLogic.indiceProssima]
-     * @param gpsDistanceToDiscesaMeters distanza GPS alla discesa, se nota
+     * @param gpsDistanceToDiscesaMeters distanza GPS alla discesa, se nota e fresca
      * @param discesaSoppressa se la fermata di discesa è soppressa non si avvisa
      * @param arrivato treno arrivato a destinazione
-     * @param twoStopsAwayFired già emesso avviso "due fermate" da orari (`avvisoDueFatto`)
-     * @param arrivalFired già emesso overlay arrivo (`overlayFatto`)
-     * @param gpsTwoStopsAwayFired già emesso avviso GPS avvicinamento (`gpsAvvisoVicinoFatto`)
+     * @param twoStopsAwayFired già emesso avviso "due fermate"
+     * @param arrivalFired già emesso overlay arrivo
+     * @param gpsTwoStopsAwayFired già emesso avviso GPS avvicinamento
+     * @param stopPassedFired già emesso "hai superato la fermata"
      */
     fun evaluate(
         previousPlatform: BinarioStato?,
@@ -51,6 +54,7 @@ object AlertEvaluator {
         twoStopsAwayFired: Boolean = false,
         arrivalFired: Boolean = false,
         gpsTwoStopsAwayFired: Boolean = false,
+        stopPassedFired: Boolean = false,
     ): List<AlertEvent> {
         val out = mutableListOf<AlertEvent>()
 
@@ -68,10 +72,15 @@ object AlertEvaluator {
         if (TrainLogic.twoStopsAway(idxDiscesa, idxProssima) && !twoStopsAwayFired) {
             out += AlertEvent.TwoStopsAway
         }
+
         var arrivalEmitted = false
         if (TrainLogic.arrivalNext(idxDiscesa, idxProssima) && !arrivalFired) {
             out += AlertEvent.Arrival
             arrivalEmitted = true
+        }
+
+        if (TrainLogic.stopPassed(idxDiscesa, idxProssima) && !stopPassedFired) {
+            out += AlertEvent.StopPassed
         }
 
         val dist = gpsDistanceToDiscesaMeters
@@ -81,7 +90,6 @@ object AlertEvaluator {
                 dist > GPS_ARRIVAL_METERS &&
                 !gpsTwoStopsAwayFired
             ) {
-                // Stesso tipo di evento del ramo orari; flag separato in app.js.
                 if (out.none { it is AlertEvent.TwoStopsAway }) {
                     out += AlertEvent.TwoStopsAway
                 }
@@ -97,6 +105,6 @@ object AlertEvaluator {
     fun vibratePattern(event: AlertEvent): LongArray = when (event) {
         is AlertEvent.PlatformChanged -> VIBRATE_PLATFORM_CHANGED
         is AlertEvent.TwoStopsAway -> VIBRATE_TWO_STOPS_AWAY
-        is AlertEvent.Arrival -> VIBRATE_ARRIVAL
+        is AlertEvent.Arrival, is AlertEvent.StopPassed -> VIBRATE_ARRIVAL
     }
 }

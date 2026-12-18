@@ -6,7 +6,7 @@ import kotlin.random.Random
 /**
  * Calcolo intervallo di polling adattivo (puro, unit-testabile).
  *
- * - Vicino agli eventi (mancanti ≤ 2): ~30s
+ * - Vicino agli eventi (mancanti ≤ 2): ~30s — anche verso la *salita* se non ancora salito
  * - Lontano: intervalli più ampi
  * - Errori: backoff esponenziale + jitter
  */
@@ -19,7 +19,7 @@ object AdaptivePoller {
     const val BASE_ERROR_MS = 30_000L
 
     /**
-     * @param mancanti fermate alla discesa (`idxDiscesa - idxProssima`); negativo se già passata
+     * @param mancanti fermate rilevanti ([TrainLogic.pollMancanti]); negativo se già passata
      * @param consecutiveErrors errori di rete consecutivi (0 = ok)
      * @param random sorgente jitter (iniettabile nei test)
      */

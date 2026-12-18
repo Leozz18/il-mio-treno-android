@@ -150,7 +150,9 @@ data class PersistedAppState(
     val twoStopsAwayFired: Boolean = false,
     val arrivalFired: Boolean = false,
     val gpsTwoStopsAwayFired: Boolean = false,
+    val stopPassedFired: Boolean = false,
     val previousPlatformNumero: String? = null,
+    val tripStartedAtMs: Long? = null,
 )
 
 /** Sessione viaggio per ripristino dopo process death. */
@@ -163,7 +165,10 @@ data class TripSessionState(
     val twoStopsAwayFired: Boolean = false,
     val arrivalFired: Boolean = false,
     val gpsTwoStopsAwayFired: Boolean = false,
+    val stopPassedFired: Boolean = false,
     val previousPlatformNumero: String? = null,
+    /** Epoch ms avvio viaggio (timeout di sicurezza del service). */
+    val startedAtMs: Long? = null,
 )
 
 /**

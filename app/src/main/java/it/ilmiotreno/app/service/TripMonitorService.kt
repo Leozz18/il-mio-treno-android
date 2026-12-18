@@ -16,15 +16,15 @@ import it.ilmiotreno.app.data.repository.LocationRepository
 import it.ilmiotreno.app.data.repository.PersistentTripRepository
 import it.ilmiotreno.app.data.repository.TrainRepository
 import it.ilmiotreno.app.domain.logic.AlertEvaluator
-import it.ilmiotreno.app.domain.logic.TrainLogic
+import it.ilmiotreno.app.domain.logic.TripTickProcessor
 import it.ilmiotreno.app.domain.model.AndamentoTreno
-import it.ilmiotreno.app.domain.model.BinarioStato
 import it.ilmiotreno.app.domain.model.GpsContext
-import it.ilmiotreno.app.domain.model.TipoBinario
+import it.ilmiotreno.app.domain.model.TrainKey
 import it.ilmiotreno.app.domain.model.TripSessionState
 import it.ilmiotreno.app.notifications.AlertNotifier
 import it.ilmiotreno.app.notifications.NotificationChannels
 import it.ilmiotreno.app.notifications.TripNotificationRenderer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,7 +39,8 @@ import org.koin.android.ext.android.inject
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Foreground Service specialUse: polling andamento + notifica ongoing + avvisi.
+ * Foreground Service specialUse: polling + notifica ongoing + avvisi.
+ * La logica di tick è in [TripTickProcessor] (test JVM).
  */
 class TripMonitorService : Service() {
 
@@ -58,7 +59,9 @@ class TripMonitorService : Service() {
     private val online = AtomicBoolean(true)
     private var consecutiveErrors = 0
     private var lastAndamento: AndamentoTreno? = null
+    private var lastPollMancanti: Int = 3
     private var gpsCoords: Map<String, it.ilmiotreno.app.domain.model.CoordinateStazione> = emptyMap()
+    private var coordsTrainKey: TrainKey? = null
     private var ending = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -123,12 +126,10 @@ class TripMonitorService : Service() {
                     endTripAndStop(clearSession = false)
                     break
                 }
-                val mancanti = computeMancanti(session, lastAndamento)
                 val wait = if (!online.get()) {
-                    // Offline: attesa lunga senza wake aggressivo; NetworkCallback riprende.
                     AdaptivePoller.INTERVAL_FAR_MS
                 } else {
-                    AdaptivePoller.nextIntervalMs(mancanti, consecutiveErrors)
+                    AdaptivePoller.nextIntervalMs(lastPollMancanti, consecutiveErrors)
                 }
                 delay(wait)
                 if (!isActive || ending) break
@@ -150,6 +151,8 @@ class TripMonitorService : Service() {
         val key = session.trainKey
         val andamento = try {
             trainRepository.andamento(key.numero, key.codOrigine, key.timestamp)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             consecutiveErrors++
             updateOngoingFromCache(session)
@@ -158,18 +161,37 @@ class TripMonitorService : Service() {
         consecutiveErrors = 0
         lastAndamento = andamento
 
-        val gpsPos = runCatching { locationRepository.currentPosition() }.getOrNull()
-        val ids = andamento.fermate.mapNotNull { f -> f.id.takeIf { it.isNotBlank() } }
-        if (ids.isNotEmpty() && (gpsCoords.isEmpty() || gpsPos != null)) {
-            runCatching {
-                gpsCoords = trainRepository.coordinate(ids)
+        val gpsPos = try {
+            locationRepository.currentPosition()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
+        // Coordinate una sola volta per treno (non cambiano a ogni tick).
+        if (coordsTrainKey != key || gpsCoords.isEmpty()) {
+            val ids = andamento.fermate.mapNotNull { f -> f.id.takeIf { it.isNotBlank() } }
+            if (ids.isNotEmpty()) {
+                try {
+                    gpsCoords = trainRepository.coordinate(ids)
+                    coordsTrainKey = key
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // tieni cache precedente se c'è
+                }
             }
         }
+
         val gps = if (gpsPos != null) {
             GpsContext(posizione = gpsPos, coordinate = gpsCoords)
         } else {
             null
         }
+
+        val result = TripTickProcessor.process(session, andamento, gps)
+        lastPollMancanti = result.pollMancanti
 
         val snapshot = TripNotificationRenderer.snapshotFrom(
             andamento = andamento,
@@ -183,95 +205,42 @@ class TripMonitorService : Service() {
             TripNotificationRenderer.buildOngoing(applicationContext, snapshot),
         )
 
-        evaluateAndNotify(session, andamento, gps)
+        dispatchAlerts(session, andamento, result)
 
-        val arrivalHandled = tripRepository.currentSession()?.arrivalFired == true
-        val atDiscesa = isArrivedAtDiscesa(andamento, session)
-        if (atDiscesa && arrivalHandled) {
-            // Arrivo gestito: chiudi monitoraggio senza lasciare orphan
+        tripRepository.updateAlertFlags(
+            twoStopsAwayFired = result.flags.twoStopsAwayFired,
+            arrivalFired = result.flags.arrivalFired,
+            gpsTwoStopsAwayFired = result.flags.gpsTwoStopsAwayFired,
+            stopPassedFired = result.flags.stopPassedFired,
+            previousPlatformNumero = result.flags.previousPlatformNumero,
+        )
+
+        if (result.shouldEndTrip) {
             endTripAndStop(clearSession = true)
         }
     }
 
-    private suspend fun evaluateAndNotify(
+    private fun dispatchAlerts(
         session: TripSessionState,
         andamento: AndamentoTreno,
-        gps: GpsContext?,
+        result: TripTickProcessor.Result,
     ) {
-        val fermate = andamento.fermate
-        val salitaIdx = indexOfStation(fermate, session.salita)
-        val discesaIdx = indexOfStation(fermate, session.discesa)
-        val idxProssima = TrainLogic.indiceProssima(fermate, andamento)
-        val currentPlatform = TrainLogic.statoBinario(fermate.getOrNull(salitaIdx.coerceAtLeast(0)))
-        val previousPlatform = session.previousPlatformNumero?.let {
-            BinarioStato(numero = it, tipo = TipoBinario.Effettivo)
-        }
-
-        val discesaFermata = fermate.getOrNull(discesaIdx)
-        val discesaSoppressa = TrainLogic.fermataSoppressa(discesaFermata, andamento.fermateSoppresse)
-        val gpsDist = if (gps?.posizione != null && discesaFermata != null) {
-            val coord = gps.coordinate[discesaFermata.id]
-            if (coord != null) TrainLogic.distanzaMetri(gps.posizione!!, coord) else null
-        } else {
-            null
-        }
-
-        val events = AlertEvaluator.evaluate(
-            previousPlatform = previousPlatform,
-            currentPlatform = currentPlatform,
-            viaggioActive = true,
-            idxDiscesa = discesaIdx,
-            idxProssima = idxProssima,
-            gpsDistanceToDiscesaMeters = gpsDist,
-            discesaSoppressa = discesaSoppressa,
-            arrivato = andamento.arrivato,
-            twoStopsAwayFired = session.twoStopsAwayFired,
-            arrivalFired = session.arrivalFired,
-            gpsTwoStopsAwayFired = session.gpsTwoStopsAwayFired,
-        )
-
         val trainLabel = andamento.compNumeroTreno
             ?: andamento.numeroTreno?.toString()
             ?: session.trainKey.numero
 
-        var twoStops = session.twoStopsAwayFired
-        var arrival = session.arrivalFired
-        var gpsTwo = session.gpsTwoStopsAwayFired
-        var prevPlat = session.previousPlatformNumero
-
-        for (event in events) {
+        for (event in result.events) {
             when (event) {
-                is AlertEvaluator.AlertEvent.PlatformChanged -> {
+                is AlertEvaluator.AlertEvent.PlatformChanged ->
                     alertNotifier.notifyPlatformChanged(event.from, event.to, trainLabel)
-                    prevPlat = event.to
-                }
-                is AlertEvaluator.AlertEvent.TwoStopsAway -> {
+                is AlertEvaluator.AlertEvent.TwoStopsAway ->
                     alertNotifier.notifyTwoStopsAway(session.discesa, trainLabel)
-                    twoStops = true
-                    if (gpsDist != null &&
-                        gpsDist <= AlertEvaluator.GPS_TWO_STOPS_MAX_METERS &&
-                        gpsDist > AlertEvaluator.GPS_ARRIVAL_METERS
-                    ) {
-                        gpsTwo = true
-                    }
-                }
-                is AlertEvaluator.AlertEvent.Arrival -> {
+                is AlertEvaluator.AlertEvent.Arrival ->
                     alertNotifier.notifyArrival(session.discesa, trainLabel)
-                    arrival = true
-                }
+                is AlertEvaluator.AlertEvent.StopPassed ->
+                    alertNotifier.notifyStopPassed(session.discesa, trainLabel)
             }
         }
-
-        if (currentPlatform.tipo == TipoBinario.Effettivo) {
-            prevPlat = currentPlatform.numero
-        }
-
-        tripRepository.updateAlertFlags(
-            twoStopsAwayFired = twoStops,
-            arrivalFired = arrival,
-            gpsTwoStopsAwayFired = gpsTwo,
-            previousPlatformNumero = prevPlat,
-        )
     }
 
     private fun updateOngoingFromCache(session: TripSessionState) {
@@ -291,37 +260,11 @@ class TripMonitorService : Service() {
         )
     }
 
-    private fun computeMancanti(session: TripSessionState, andamento: AndamentoTreno?): Int {
-        if (andamento == null) return 3
-        val discesaIdx = indexOfStation(andamento.fermate, session.discesa)
-        val prossima = TrainLogic.indiceProssima(andamento.fermate, andamento)
-        return discesaIdx - prossima
-    }
-
-    private fun isArrivedAtDiscesa(andamento: AndamentoTreno, session: TripSessionState): Boolean {
-        if (andamento.arrivato) return true
-        val discesaIdx = indexOfStation(andamento.fermate, session.discesa)
-        val f = andamento.fermate.getOrNull(discesaIdx) ?: return false
-        return f.arrivoReale != null
-    }
-
-    private fun indexOfStation(
-        fermate: List<it.ilmiotreno.app.domain.model.Fermata>,
-        name: String?,
-    ): Int {
-        if (name.isNullOrBlank()) return 0
-        val idx = fermate.indexOfFirst {
-            TrainLogic.titolo(it.stazione).equals(name, ignoreCase = true)
-        }
-        return if (idx >= 0) idx else 0
-    }
-
     private suspend fun endTripAndStop(clearSession: Boolean) {
         if (ending) return
         ending = true
         pollJob?.cancel()
         if (clearSession) {
-            // clearTripState evita stopService ricorsivo mentre siamo già in chiusura
             runCatching { tripRepository.clearTripState() }
         }
         alertNotifier.cancelAllAlerts()

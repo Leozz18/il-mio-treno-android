@@ -69,6 +69,8 @@ class DefaultTrainRepository(
                 it.copy(loading = false, searchResults = corse, error = null)
             }
             corse
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.update {
                 it.copy(loading = false, searchResults = emptyList(), error = e.messageItaliano())
@@ -97,6 +99,8 @@ class DefaultTrainRepository(
             val data = api.andamento(numero, codOrigine, timestamp)
             _state.update { it.copy(loading = false, andamento = data, error = null) }
             data
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.update { it.copy(loading = false, error = e.messageItaliano()) }
             throw e

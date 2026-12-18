@@ -4,20 +4,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.PendingIntentCompat
 import it.ilmiotreno.app.R
-import it.ilmiotreno.app.domain.logic.AlertEvaluator
 import it.ilmiotreno.app.ui.MainActivity
 import it.ilmiotreno.app.ui.screens.ArrivalAlertActivity
 
 /**
- * Notifiche ad alta priorità per cambio binario, due fermate, arrivo.
- * Vibrazione esplicita oltre al pattern del canale (alcuni OEM ignorano il canale).
+ * Notifiche ad alta priorità. Vibrazione **solo** dai pattern dei canali
+ * (rispetta le impostazioni utente; niente doppia vibrazione).
  */
 class AlertNotifier(
     context: Context,
@@ -35,7 +30,6 @@ class AlertNotifier(
             .setContentIntent(openAppIntent())
             .build()
         notify(ID_PLATFORM, notification)
-        vibrate(AlertEvaluator.VIBRATE_PLATFORM_CHANGED)
     }
 
     fun notifyTwoStopsAway(discesaName: String?, trainNumber: String? = null) {
@@ -53,7 +47,6 @@ class AlertNotifier(
             .setContentIntent(openAppIntent())
             .build()
         notify(ID_TWO_STOPS, notification)
-        vibrate(AlertEvaluator.VIBRATE_TWO_STOPS_AWAY)
     }
 
     /**
@@ -89,7 +82,19 @@ class AlertNotifier(
         }
 
         notify(ID_ARRIVAL, builder.build())
-        vibrate(AlertEvaluator.VIBRATE_ARRIVAL)
+    }
+
+    fun notifyStopPassed(discesaName: String?, trainNumber: String? = null) {
+        NotificationChannels.ensureCreated(app)
+        val station = discesaName?.takeIf { it.isNotBlank() } ?: "la tua fermata"
+        val title = "Hai superato $station"
+        val text = "La fermata di discesa è già passata"
+            .let { if (!trainNumber.isNullOrBlank()) "$it · Treno $trainNumber" else it }
+        val notification = baseAlertBuilder(NotificationChannels.ALERT_ARRIVAL, title, text)
+            .setContentIntent(openAppIntent())
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .build()
+        notify(ID_STOP_PASSED, notification)
     }
 
     fun cancelAllAlerts() {
@@ -97,6 +102,7 @@ class AlertNotifier(
         nm.cancel(ID_PLATFORM)
         nm.cancel(ID_TWO_STOPS)
         nm.cancel(ID_ARRIVAL)
+        nm.cancel(ID_STOP_PASSED)
     }
 
     private fun baseAlertBuilder(
@@ -130,26 +136,10 @@ class AlertNotifier(
         nm.notify(id, notification)
     }
 
-    private fun vibrate(pattern: LongArray) {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = app.getSystemService(VibratorManager::class.java)
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            app.getSystemService(Vibrator::class.java)
-        } ?: return
-        if (!vibrator.hasVibrator()) return
-        // AlertEvaluator: on/off (stile Web); VibrationEffect: off/on → prefisso 0
-        val waveform = LongArray(pattern.size + 1)
-        waveform[0] = 0L
-        pattern.copyInto(waveform, destinationOffset = 1)
-        val effect = VibrationEffect.createWaveform(waveform, -1)
-        vibrator.vibrate(effect)
-    }
-
     companion object {
         const val ID_PLATFORM = 2001
         const val ID_TWO_STOPS = 2002
         const val ID_ARRIVAL = 2003
+        const val ID_STOP_PASSED = 2004
     }
 }

@@ -1,0 +1,221 @@
+package it.ilmiotreno.app.domain.logic
+
+import it.ilmiotreno.app.domain.model.AndamentoTreno
+import it.ilmiotreno.app.domain.model.BinarioStato
+import it.ilmiotreno.app.domain.model.Fermata
+import it.ilmiotreno.app.domain.model.GpsContext
+import it.ilmiotreno.app.domain.model.GpsPosizione
+import it.ilmiotreno.app.domain.model.TipoBinario
+import it.ilmiotreno.app.domain.model.TrainKey
+import it.ilmiotreno.app.domain.model.TripSessionState
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TripTickProcessorTest {
+
+    private val key = TrainKey("3665", "S02706", "1796770800000")
+
+    private fun fermate(): List<Fermata> = listOf(
+        Fermata(stazione = "CONEGLIANO", id = "S1", binarioEffettivoPartenzaDescrizione = "3"),
+        Fermata(stazione = "SPRESIANO", id = "S2"),
+        Fermata(stazione = "TREVISO CENTRALE", id = "S3"),
+        Fermata(stazione = "PREGANZIOL", id = "S4"),
+        Fermata(stazione = "MOGLIANO VENETO", id = "S5"),
+        Fermata(stazione = "VENEZIA MESTRE", id = "S6"),
+    )
+
+    private fun session(
+        salita: String = "SPRESIANO",
+        discesa: String = "VENEZIA MESTRE",
+        startedAtMs: Long = System.currentTimeMillis(),
+        twoStops: Boolean = false,
+        arrival: Boolean = false,
+        stopPassed: Boolean = false,
+        prevPlat: String? = null,
+    ) = TripSessionState(
+        trainKey = key,
+        salita = salita,
+        discesa = discesa,
+        twoStopsAwayFired = twoStops,
+        arrivalFired = arrival,
+        stopPassedFired = stopPassed,
+        previousPlatformNumero = prevPlat,
+        startedAtMs = startedAtMs,
+    )
+
+    private fun andamento(
+        modifiche: Map<Int, Fermata.() -> Fermata> = emptyMap(),
+        nonPartito: Boolean = false,
+        arrivato: Boolean = false,
+    ): AndamentoTreno {
+        val base = fermate()
+        val f = base.mapIndexed { i, fermata ->
+            modifiche[i]?.invoke(fermata) ?: fermata
+        }
+        return AndamentoTreno(
+            numeroTreno = 3665,
+            fermate = f,
+            nonPartito = nonPartito,
+            arrivato = arrivato,
+            fermateSoppresse = emptyList(),
+        )
+    }
+
+    @Test
+    fun `arrival catches mancanti negative after missed exact zero`() {
+        // Discesa Preganziol (3); treno già partito verso Mogliano → mancanti < 0
+        val t = System.currentTimeMillis()
+        val and = andamento(
+            mapOf(
+                0 to { copy(partenzaReale = t) },
+                1 to { copy(partenzaReale = t) },
+                2 to { copy(partenzaReale = t) },
+                3 to { copy(partenzaReale = t) }, // lasciata senza arrivoReale: niente chiusura per ARRIVO_REALE
+            ),
+        )
+        val result = TripTickProcessor.process(
+            session(discesa = "PREGANZIOL", arrival = false, stopPassed = false),
+            and,
+        )
+        assertTrue(TrainLogic.stopPassed(result.idxDiscesa, result.idxProssima))
+        assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
+        assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.StopPassed })
+        assertTrue(result.flags.arrivalFired)
+        assertTrue(result.flags.stopPassedFired)
+        assertTrue(result.shouldEndTrip)
+        assertEquals(TripTickProcessor.EndReason.STOP_PASSED_HANDLED, result.endReason)
+    }
+
+    @Test
+    fun `two stops fires with mancanti 0 as catch-up`() {
+        val t = System.currentTimeMillis()
+        // Partito fino a Mogliano (4); prossima = Mestre (5); mancanti = 0
+        val and = andamento(
+            mapOf(
+                0 to { copy(partenzaReale = t) },
+                1 to { copy(partenzaReale = t) },
+                2 to { copy(partenzaReale = t) },
+                3 to { copy(partenzaReale = t) },
+                4 to { copy(partenzaReale = t) },
+            ),
+        )
+        val result = TripTickProcessor.process(session(twoStops = false, arrival = false), and)
+        assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.TwoStopsAway })
+        assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
+    }
+
+    @Test
+    fun `arrivoReale on discesa ends trip even if arrivalFired false`() {
+        val t = System.currentTimeMillis()
+        val and = andamento(
+            mapOf(
+                0 to { copy(partenzaReale = t) },
+                5 to { copy(arrivoReale = t) },
+            ),
+        )
+        val result = TripTickProcessor.process(session(arrival = false), and)
+        assertTrue(result.shouldEndTrip)
+        assertEquals(TripTickProcessor.EndReason.ARRIVO_REALE_DISCESA, result.endReason)
+    }
+
+    @Test
+    fun `safety timeout ends trip`() {
+        val and = andamento(nonPartito = true)
+        val started = 1_000L
+        val now = started + TripTickProcessor.SAFETY_TIMEOUT_MS + 1
+        val result = TripTickProcessor.process(
+            session(startedAtMs = started),
+            and,
+            nowMs = now,
+        )
+        assertTrue(result.shouldEndTrip)
+        assertEquals(TripTickProcessor.EndReason.SAFETY_TIMEOUT, result.endReason)
+    }
+
+    @Test
+    fun `platform change before boarding still detected`() {
+        val and = andamento(nonPartito = true)
+        val sess = session(
+            salita = "CONEGLIANO",
+            discesa = "VENEZIA MESTRE",
+            prevPlat = "1",
+        )
+        // Conegliano ha binario effettivo 3
+        val result = TripTickProcessor.process(sess, and)
+        assertTrue(
+            result.events.any {
+                it is AlertEvaluator.AlertEvent.PlatformChanged && it.from == "1" && it.to == "3"
+            },
+        )
+    }
+
+    @Test
+    fun `poll mancanti uses salita when not boarded`() {
+        val and = andamento(nonPartito = true)
+        // Salita Spreaiano (1), treno all'origine → poll verso salita = 1
+        val result = TripTickProcessor.process(
+            session(salita = "SPRESIANO", discesa = "VENEZIA MESTRE"),
+            and,
+        )
+        assertEquals(1, result.pollMancanti)
+        assertEquals(AdaptivePollerNearExpectation.NEAR, when {
+            result.pollMancanti <= 2 -> AdaptivePollerNearExpectation.NEAR
+            else -> AdaptivePollerNearExpectation.FAR
+        })
+    }
+
+    @Test
+    fun `stale gps does not trigger arrival`() {
+        val t = System.currentTimeMillis()
+        val and = andamento(
+            mapOf(0 to { copy(partenzaReale = t) }),
+        )
+        val staleGps = GpsContext(
+            posizione = GpsPosizione(
+                lat = 45.482,
+                lon = 12.232,
+                precisione = 20.0,
+                at = t - LocationFreshness.MAX_AGE_MS - 1_000L,
+            ),
+            coordinate = mapOf("S6" to it.ilmiotreno.app.domain.model.CoordinateStazione(45.482, 12.232)),
+        )
+        val result = TripTickProcessor.process(
+            session(salita = "CONEGLIANO", discesa = "VENEZIA MESTRE"),
+            and,
+            gps = staleGps,
+            nowMs = t,
+        )
+        assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
+    }
+
+    private enum class AdaptivePollerNearExpectation { NEAR, FAR }
+}
+
+class AlertEvaluatorThresholdTest {
+
+    @Test
+    fun `thresholds are inclusive le`() {
+        assertTrue(TrainLogic.twoStopsAway(5, 4)) // mancanti 1
+        assertTrue(TrainLogic.twoStopsAway(5, 5)) // mancanti 0
+        assertTrue(TrainLogic.twoStopsAway(5, 6)) // mancanti -1 catch-up
+        assertTrue(TrainLogic.arrivalNext(5, 5))
+        assertTrue(TrainLogic.arrivalNext(5, 6))
+        assertTrue(TrainLogic.stopPassed(5, 6))
+        assertFalse(TrainLogic.stopPassed(5, 5))
+    }
+}
+
+class LocationFreshnessTest {
+
+    @Test
+    fun `rejects old or inaccurate fixes`() {
+        val now = 1_000_000L
+        assertTrue(LocationFreshness.isUsable(now - 60_000, 50.0, now))
+        assertFalse(LocationFreshness.isUsable(now - LocationFreshness.MAX_AGE_MS - 1, 50.0, now))
+        assertFalse(LocationFreshness.isUsable(now - 10_000, 501.0, now))
+        assertFalse(LocationFreshness.isUsable(null, 20.0, now))
+    }
+}

@@ -215,16 +215,41 @@ class ViaggiatrenoApi(
 
     // region HTTP
 
+    /**
+     * Su Viaggiatreno: prova HTTPS, poi HTTP cleartext; il chiamante fa fallback Vercel.
+     * Altre basi (es. MockWebServer nei test) restano monoscema.
+     */
     private fun fetchDirect(path: String, live: Boolean): String {
-        val url = "${directBase.trimEnd('/')}/$path"
-        val entry = getCachedOrFetch(url, live) { noStore ->
-            val builder = Request.Builder().url(url)
-            if (noStore) {
-                builder.cacheControl(CacheControl.Builder().noStore().noCache().build())
+        val trimmed = directBase.trimEnd('/')
+        val bases = directBasesToTry(trimmed)
+        var lastError: Exception? = null
+        for (base in bases) {
+            val url = "$base/$path"
+            try {
+                val entry = getCachedOrFetch(url, live) { noStore ->
+                    val builder = Request.Builder().url(url)
+                    if (noStore) {
+                        builder.cacheControl(CacheControl.Builder().noStore().noCache().build())
+                    }
+                    execute(builder.build())
+                }
+                return validateBody(entry.status, entry.body)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
             }
-            execute(builder.build())
         }
-        return validateBody(entry.status, entry.body)
+        throw lastError ?: ApiException(ERR_SERVIZIO_RETE)
+    }
+
+    internal fun directBasesToTry(trimmedBase: String): List<String> {
+        if (!trimmedBase.contains("viaggiatreno.it", ignoreCase = true)) {
+            return listOf(trimmedBase)
+        }
+        val httpsBase = trimmedBase.replaceFirst("http://", "https://")
+        val httpBase = trimmedBase.replaceFirst("https://", "http://")
+        return linkedSetOf(httpsBase, httpBase).toList()
     }
 
     private fun fetchFallbackJson(params: Map<String, String>, live: Boolean): JsonObject {

@@ -70,7 +70,9 @@ class PersistentTripRepository(
                     twoStopsAwayFired = ui.twoStopsAwayFired,
                     arrivalFired = ui.arrivalFired,
                     gpsTwoStopsAwayFired = ui.gpsTwoStopsAwayFired,
+                    stopPassedFired = ui.stopPassedFired,
                     previousPlatformNumero = ui.previousPlatformNumero,
+                    startedAtMs = ui.tripStartedAtMs ?: System.currentTimeMillis(),
                 )
                 TripMonitorService.start(appContext)
             }
@@ -85,6 +87,7 @@ class PersistentTripRepository(
         discesa: String,
     ) {
         val key = TrainKey(numero, codOrigine, timestamp)
+        val started = System.currentTimeMillis()
         val session = TripSessionState(
             trainKey = key,
             viaggioActive = true,
@@ -93,7 +96,9 @@ class PersistentTripRepository(
             twoStopsAwayFired = false,
             arrivalFired = false,
             gpsTwoStopsAwayFired = false,
+            stopPassedFired = false,
             previousPlatformNumero = null,
+            startedAtMs = started,
         )
         _session.value = session
         active.value = true
@@ -108,7 +113,9 @@ class PersistentTripRepository(
                 twoStopsAwayFired = false,
                 arrivalFired = false,
                 gpsTwoStopsAwayFired = false,
+                stopPassedFired = false,
                 previousPlatformNumero = null,
+                tripStartedAtMs = started,
             ),
         )
         TripMonitorService.start(appContext)
@@ -131,7 +138,9 @@ class PersistentTripRepository(
                 twoStopsAwayFired = false,
                 arrivalFired = false,
                 gpsTwoStopsAwayFired = false,
+                stopPassedFired = false,
                 previousPlatformNumero = null,
+                tripStartedAtMs = null,
             ),
         )
     }
@@ -140,6 +149,7 @@ class PersistentTripRepository(
         twoStopsAwayFired: Boolean? = null,
         arrivalFired: Boolean? = null,
         gpsTwoStopsAwayFired: Boolean? = null,
+        stopPassedFired: Boolean? = null,
         previousPlatformNumero: String? = null,
         clearPreviousPlatform: Boolean = false,
     ) {
@@ -148,6 +158,7 @@ class PersistentTripRepository(
             twoStopsAwayFired = twoStopsAwayFired ?: current.twoStopsAwayFired,
             arrivalFired = arrivalFired ?: current.arrivalFired,
             gpsTwoStopsAwayFired = gpsTwoStopsAwayFired ?: current.gpsTwoStopsAwayFired,
+            stopPassedFired = stopPassedFired ?: current.stopPassedFired,
             previousPlatformNumero = when {
                 clearPreviousPlatform -> null
                 previousPlatformNumero != null -> previousPlatformNumero
@@ -162,6 +173,7 @@ class PersistentTripRepository(
                 twoStopsAwayFired = updated.twoStopsAwayFired,
                 arrivalFired = updated.arrivalFired,
                 gpsTwoStopsAwayFired = updated.gpsTwoStopsAwayFired,
+                stopPassedFired = updated.stopPassedFired,
                 previousPlatformNumero = updated.previousPlatformNumero,
             ),
         )

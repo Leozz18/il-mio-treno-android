@@ -52,4 +52,12 @@ class AdaptivePollerTest {
         val b = AdaptivePoller.errorBackoffMs(2, Random(42))
         assertEquals(a, b)
     }
+
+    @Test
+    fun `near boarding uses 30s when poll mancanti to salita is small`() {
+        // Simula TrainLogic.pollMancanti verso salita = 1
+        assertEquals(30_000L, AdaptivePoller.nextIntervalMs(1, 0, noJitter))
+        // Lontano dalla salita ancora → 120s
+        assertEquals(120_000L, AdaptivePoller.nextIntervalMs(8, 0, noJitter))
+    }
 }

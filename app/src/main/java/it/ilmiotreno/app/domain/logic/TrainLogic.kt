@@ -392,10 +392,49 @@ object TrainLogic {
             current.numero != previous.numero
 
     /** Helper avvisi: `mancanti == 1` (mancano due fermate alla discesa). */
+    /**
+     * Due fermate (o catch-up): `mancanti <= 1`.
+     * Evita di perdere l'avviso se il polling salta il frame esatto `== 1`.
+     */
     fun twoStopsAway(idxDiscesa: Int, idxProssima: Int): Boolean =
-        idxDiscesa - idxProssima == 1
+        idxDiscesa - idxProssima <= 1
 
-    /** Helper avvisi: `mancanti == 0` (prossima fermata = discesa). */
+    /**
+     * Arrivo / catch-up: `mancanti <= 0` (prossima = discesa oppure già superata).
+     */
     fun arrivalNext(idxDiscesa: Int, idxProssima: Int): Boolean =
-        idxDiscesa - idxProssima == 0
+        idxDiscesa - idxProssima <= 0
+
+    /** Discesa già superata secondo gli indici. */
+    fun stopPassed(idxDiscesa: Int, idxProssima: Int): Boolean =
+        idxDiscesa - idxProssima < 0
+
+    /**
+     * L'utente non ha ancora lasciato la salita: intervallo polling sulla distanza
+     * dalla salita (binario può cambiare).
+     */
+    fun notYetBoarded(fermate: List<Fermata>, salitaIdx: Int, idxProssima: Int): Boolean {
+        if (fermate.isEmpty() || salitaIdx !in fermate.indices) return true
+        val salita = fermate[salitaIdx]
+        val lasciata = fermataPartita(salita, ultima = salitaIdx == fermate.lastIndex)
+        return !lasciata && idxProssima <= salitaIdx
+    }
+
+    /**
+     * Mancanti rilevanti per il polling adattivo: verso la salita se non ancora salito,
+     * altrimenti verso la discesa.
+     */
+    fun pollMancanti(
+        fermate: List<Fermata>,
+        meta: AndamentoTreno,
+        salitaIdx: Int,
+        discesaIdx: Int,
+    ): Int {
+        val prossima = indiceProssima(fermate, meta)
+        return if (notYetBoarded(fermate, salitaIdx, prossima)) {
+            salitaIdx - prossima
+        } else {
+            discesaIdx - prossima
+        }
+    }
 }

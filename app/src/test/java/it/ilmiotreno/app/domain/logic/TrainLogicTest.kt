@@ -407,7 +407,9 @@ class TrainLogicTest {
         )
         assertTrue(TrainLogic.platformChanged(prev, curr))
         assertEquals(true, TrainLogic.twoStopsAway(idxDiscesa = 6, idxProssima = 5))
+        assertEquals(true, TrainLogic.twoStopsAway(idxDiscesa = 6, idxProssima = 6)) // catch-up <= 1
         assertEquals(true, TrainLogic.arrivalNext(idxDiscesa = 6, idxProssima = 6))
-        assertEquals(false, TrainLogic.twoStopsAway(6, 4))
+        assertEquals(true, TrainLogic.arrivalNext(idxDiscesa = 6, idxProssima = 7)) // catch-up <= 0
+        assertEquals(false, TrainLogic.twoStopsAway(6, 4)) // mancanti 2
     }
 }
