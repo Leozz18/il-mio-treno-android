@@ -91,6 +91,7 @@ fun AppRoot(
     } else {
         MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
     }
+    val hazeBackground = MaterialTheme.colorScheme.background
 
     BackHandler(enabled = showingSettings) {
         selectedTab = previousTab
@@ -180,6 +181,7 @@ fun AppRoot(
                 .then(
                     if (effects) {
                         Modifier.hazeEffect(state = hazeState) {
+                            backgroundColor = hazeBackground
                             blurRadius = 22.dp
                             noiseFactor = 0.08f
                         }
@@ -199,6 +201,7 @@ fun AppRoot(
                     .then(
                         if (effects) {
                             Modifier.hazeEffect(state = hazeState) {
+                                backgroundColor = hazeBackground
                                 blurRadius = 22.dp
                                 noiseFactor = 0.08f
                             }
