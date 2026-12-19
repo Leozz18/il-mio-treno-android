@@ -5,7 +5,7 @@
 | Variante | Dimensione tipica | Note |
 |----------|-------------------|------|
 | debug | ~19 MB | LeakCanary, non minificato |
-| release | 2 803 448 B (fase 2) → 2 843 283 B (fase 3) | Inter + Haze 1.5.4; prima del font 2 254 816 B |
+| release | 2 843 283 B → 2 461 231 B | subset Inter latino+cifre (`pyftsubset`); font 876 576 B → 141 984 B |
 
 ## Cosa è già in progetto
 

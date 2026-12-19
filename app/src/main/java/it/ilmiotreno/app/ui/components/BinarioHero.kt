@@ -18,6 +18,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,10 +42,21 @@ import kotlinx.coroutines.delay
 @Immutable
 data class BinarioHeroParams(
     val binario: BinarioStato?,
+    val trainId: String? = null,
 )
 
 @Composable
 fun BinarioHero(
+    params: BinarioHeroParams,
+    modifier: Modifier = Modifier,
+) {
+    key(params.trainId) {
+        BinarioHeroContent(params = params, modifier = modifier)
+    }
+}
+
+@Composable
+private fun BinarioHeroContent(
     params: BinarioHeroParams,
     modifier: Modifier = Modifier,
 ) {

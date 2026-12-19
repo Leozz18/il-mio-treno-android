@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -199,7 +200,7 @@ fun TimelineStopRow(
             .height(IntrinsicSize.Min)
             .alpha(if (dimmed) 0.45f else 1f)
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .semantics { contentDescription = talkback },
+            .clearAndSetSemantics { contentDescription = talkback },
         verticalAlignment = Alignment.Top,
     ) {
         Box(

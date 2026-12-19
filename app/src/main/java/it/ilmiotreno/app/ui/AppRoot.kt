@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -42,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import it.ilmiotreno.app.ui.screens.DeparturesScreen
@@ -76,10 +76,15 @@ fun AppRoot(
     val effects = LocalEffectsEnabled.current
     val hazeState = remember { HazeState() }
     val density = LocalDensity.current
-    val statusTop = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val topBarHeight = 64.dp + statusTop
-    val bottomBarHeight = if (showingSettings) navBottom else 80.dp + navBottom
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeight = with(density) { topBarHeightPx.toDp() }
+    val bottomBarHeight = if (showingSettings) {
+        navBottom
+    } else {
+        with(density) { bottomBarHeightPx.toDp() }
+    }
     val contentPadding = PaddingValues(top = topBarHeight, bottom = bottomBarHeight)
     val screenKey = when {
         showingSettings -> "settings"
@@ -92,6 +97,7 @@ fun AppRoot(
         MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
     }
     val hazeBackground = MaterialTheme.colorScheme.background
+    val hazeTint = HazeTint(hazeBackground.copy(alpha = 0.65f))
 
     BackHandler(enabled = showingSettings) {
         selectedTab = previousTab
@@ -178,10 +184,12 @@ fun AppRoot(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .onSizeChanged { topBarHeightPx = it.height }
                 .then(
                     if (effects) {
                         Modifier.hazeEffect(state = hazeState) {
                             backgroundColor = hazeBackground
+                            tints = listOf(hazeTint)
                             blurRadius = 22.dp
                             noiseFactor = 0.08f
                         }
@@ -198,10 +206,12 @@ fun AppRoot(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .onSizeChanged { bottomBarHeightPx = it.height }
                     .then(
                         if (effects) {
                             Modifier.hazeEffect(state = hazeState) {
                                 backgroundColor = hazeBackground
+                                tints = listOf(hazeTint)
                                 blurRadius = 22.dp
                                 noiseFactor = 0.08f
                             }

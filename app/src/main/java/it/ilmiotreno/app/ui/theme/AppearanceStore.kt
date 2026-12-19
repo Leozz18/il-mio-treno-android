@@ -48,9 +48,13 @@ class AppearanceStore(
 
     suspend fun current(): AppearanceSettings = settings.first()
 
-    fun effectsActive(settings: AppearanceSettings, reduceMotion: Boolean): Boolean {
+    fun effectsActive(
+        settings: AppearanceSettings,
+        reduceMotion: Boolean,
+        powerSave: Boolean = isPowerSave(),
+    ): Boolean {
         if (reduceMotion) return false
-        if (isPowerSave()) return false
+        if (powerSave) return false
         val requested = settings.effectsEnabled ?: deviceSupportsEffects()
         return requested && Build.VERSION.SDK_INT >= 33
     }

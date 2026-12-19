@@ -311,7 +311,14 @@ fun TrainScreenContent(
                                     arrivato = treno.arrivato,
                                 ),
                             )
-                            BinarioHero(params = BinarioHeroParams(state.binario))
+                            BinarioHero(
+                                params = BinarioHeroParams(
+                                    binario = state.binario,
+                                    trainId = state.selectedCorsa?.let {
+                                        "${it.numero}-${it.codOrigine}-${it.timestamp}"
+                                    } ?: state.treno?.numeroTreno?.toString(),
+                                ),
+                            )
                         }
                     }
                 }

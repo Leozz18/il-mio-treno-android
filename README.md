@@ -114,7 +114,7 @@ Analisi API e parità PWA: **[docs/STEP0_ANALISI.md](docs/STEP0_ANALISI.md)**
 
 ## Design system
 
-Stile minimale: card con raggio **18 dp**, tipografia **Inter** (licenza OFL in `docs/licenses/Inter-OFL.txt`), cifre tabellari (`tnum`) su orari, ritardi e binario.
+Stile minimale: card con raggio **18 dp**, tipografia **Inter** subset latino+cifre (licenza OFL in `docs/licenses/Inter-OFL.txt`), cifre tabellari (`tnum`) su orari, ritardi e binario. Il file `res/font/inter_variable.ttf` è ridotto con `pyftsubset` (assi variabili e `tnum` conservati).
 
 ### Token
 
@@ -140,9 +140,11 @@ Effetto sperimentale solo su **TopAppBar** e **NavigationBar**, con [Haze](https
 Regole:
 
 - Card binario e dati critici restano su superfici piene
-- Fallback a superficie semitrasparente sotto API 33, con risparmio energetico e con “rimuovi animazioni”
+- Tinta `HazeTint` con il colore di sfondo al **65%**, così il testo delle barre resta ≥ 4.5:1 anche nel caso peggiore (chiaro 7.1:1, scuro 5.8:1, AMOLED 6.4:1)
+- Fallback a superficie semitrasparente sotto API 33, con risparmio energetico e con “rimuovi animazioni”; entrambi gli stati sono osservati a runtime
 - Interruttore **Effetti grafici** in Impostazioni: acceso di default solo se API ≥ 33 e il device non è low-RAM
 - Non applicare il vetro a card, timeline o targa binario
+- Le barre di sistema seguono il tema effettivo dell’app (`ThemeMode` + AMOLED), non solo il tema di sistema
 
 ---
 
