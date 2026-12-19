@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import org.koin.androidx.compose.koinViewModel
 fun SettingsScreen(
     viewModel: SettingsViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -82,6 +84,7 @@ fun SettingsScreen(
                 .onFailure { context.startActivity(viewModel.openBatterySettingsFallback()) }
         },
         modifier = modifier,
+        scrollState = scrollState,
     )
 }
 
@@ -93,6 +96,7 @@ fun SettingsScreenContent(
     onOpenFullScreenIntent: () -> Unit,
     onOpenBattery: () -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val semantic = LocalSemanticColors.current
     val radius = IlMioTrenoThemeTokens.CardCornerDp.dp
@@ -100,7 +104,7 @@ fun SettingsScreenContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

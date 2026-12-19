@@ -2,14 +2,17 @@ package it.ilmiotreno.app.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,8 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import it.ilmiotreno.app.ui.theme.IlMioTrenoTheme
 import it.ilmiotreno.app.ui.theme.IlMioTrenoThemeTokens
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
 import it.ilmiotreno.app.ui.viewmodel.TimelineStopUi
@@ -105,22 +112,34 @@ fun TimelineStopRow(
 ) {
     val semantic = LocalSemanticColors.current
     val onBg = MaterialTheme.colorScheme.onBackground
-    val dotColor = when {
-        stop.isSuppressed -> semantic.muted.copy(alpha = 0.4f)
-        stop.isCurrent -> onBg
-        stop.isPassed -> semantic.ok
-        else -> semantic.line
+    val nameColor = when {
+        stop.isSuppressed -> semantic.muted.copy(alpha = 0.7f)
+        stop.isPassed -> semantic.muted
+        else -> onBg
     }
     val nameWeight = when {
         stop.isSalita || stop.isDiscesa || stop.isCurrent -> FontWeight.Bold
         else -> FontWeight.Normal
     }
+    val talkback = buildString {
+        append(stop.name)
+        if (stop.isSalita) append(", salita")
+        if (stop.isDiscesa) append(", discesa")
+        if (stop.isCurrent) append(", fermata corrente")
+        if (stop.isPassed) append(", già passata")
+        if (stop.isSuppressed) append(", soppressa")
+        stop.timeActual?.let { append(", effettivo $it") }
+            ?: stop.timeExpected?.let { append(", previsto $it") }
+            ?: stop.timeProgrammed?.let { append(", programmato $it") }
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp)
-            .padding(horizontal = 16.dp),
+            .heightIn(min = 56.dp)
+            .height(IntrinsicSize.Min)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { contentDescription = talkback },
         verticalAlignment = Alignment.Top,
     ) {
         Box(
@@ -134,7 +153,7 @@ fun TimelineStopRow(
                 val midY = 14.dp.toPx()
                 if (!isFirst) {
                     drawLine(
-                        color = semantic.ok,
+                        color = if (stop.isPassed || stop.isCurrent) semantic.ok else semantic.muted,
                         start = Offset(x, 0f),
                         end = Offset(x, midY),
                         strokeWidth = size.width,
@@ -155,7 +174,7 @@ fun TimelineStopRow(
                     }
                     if (lineProgress < 1f) {
                         drawLine(
-                            color = semantic.line,
+                            color = semantic.muted.copy(alpha = 0.45f),
                             start = Offset(x, filled),
                             end = Offset(x, bottom),
                             strokeWidth = size.width,
@@ -164,27 +183,21 @@ fun TimelineStopRow(
                     }
                 }
             }
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .size(12.dp)
-                    .background(dotColor, CircleShape),
-            )
+            StopDot(stop = stop)
         }
 
         Spacer(Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f).padding(top = 2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f).padding(top = 2.dp, bottom = 4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = stop.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = nameWeight,
-                    color = if (stop.isSuppressed) {
-                        semantic.muted.copy(alpha = 0.5f)
-                    } else {
-                        onBg
-                    },
+                    color = nameColor,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (stop.isSalita) TagChip("Salita")
@@ -199,6 +212,32 @@ fun TimelineStopRow(
             }
         }
     }
+}
+
+@Composable
+private fun StopDot(stop: TimelineStopUi) {
+    val semantic = LocalSemanticColors.current
+    val onBg = MaterialTheme.colorScheme.onBackground
+    val future = !stop.isPassed && !stop.isCurrent && !stop.isSuppressed
+    val fill = when {
+        stop.isSuppressed -> Color.Transparent
+        stop.isCurrent -> onBg
+        stop.isPassed -> semantic.ok
+        else -> Color.Transparent
+    }
+    val stroke = when {
+        stop.isSuppressed -> semantic.muted.copy(alpha = 0.55f)
+        future -> semantic.muted
+        stop.isCurrent -> onBg
+        else -> semantic.ok
+    }
+    Box(
+        modifier = Modifier
+            .padding(top = 6.dp)
+            .size(12.dp)
+            .background(fill, CircleShape)
+            .border(width = if (future || stop.isSuppressed) 1.5.dp else 0.dp, color = stroke, shape = CircleShape),
+    )
 }
 
 @Composable
@@ -223,3 +262,42 @@ private fun TimeLabel(prefix: String, value: String, color: Color) {
         color = color,
     )
 }
+
+@Preview(name = "Timeline light 1.3", fontScale = 1.3f, showBackground = true)
+@Composable
+private fun TimelinePreviewLight() {
+    IlMioTrenoTheme(darkTheme = false) {
+        TimelineStopRow(
+            stop = previewStop(passed = false, current = true),
+            isFirst = false,
+            isLast = false,
+            lineProgress = 0.4f,
+        )
+    }
+}
+
+@Preview(name = "Timeline dark 1.3", fontScale = 1.3f, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun TimelinePreviewDark() {
+    IlMioTrenoTheme(darkTheme = true) {
+        TimelineStopRow(
+            stop = previewStop(passed = false, current = false),
+            isFirst = false,
+            isLast = true,
+            lineProgress = 0f,
+        )
+    }
+}
+
+private fun previewStop(passed: Boolean, current: Boolean) = TimelineStopUi(
+    key = "s1",
+    name = "Treviso Centrale",
+    timeProgrammed = "17:49",
+    timeExpected = "17:54",
+    timeActual = if (passed) "17:52" else null,
+    isPassed = passed,
+    isCurrent = current,
+    isSalita = false,
+    isDiscesa = true,
+    isSuppressed = false,
+)

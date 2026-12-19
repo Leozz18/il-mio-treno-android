@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,17 +30,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.ilmiotreno.app.domain.logic.TrainLogic
+import it.ilmiotreno.app.domain.model.HabitualStation
 import it.ilmiotreno.app.domain.model.PartenzaBoard
+import it.ilmiotreno.app.domain.model.StazioneAutocomplete
 import it.ilmiotreno.app.ui.components.DelayBadge
 import it.ilmiotreno.app.ui.components.DelayBadgeParams
+import it.ilmiotreno.app.ui.components.ErrorRetryCard
 import it.ilmiotreno.app.ui.components.HabitualStationChips
 import it.ilmiotreno.app.ui.components.HabitualStationChipsParams
 import it.ilmiotreno.app.ui.components.NearestStationButton
 import it.ilmiotreno.app.ui.components.StationPicker
 import it.ilmiotreno.app.ui.components.StationPickerParams
+import it.ilmiotreno.app.ui.components.ThinLoadingBar
+import it.ilmiotreno.app.ui.theme.IlMioTrenoTheme
 import it.ilmiotreno.app.ui.theme.IlMioTrenoThemeTokens
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
 import it.ilmiotreno.app.ui.viewmodel.DeparturesUiState
@@ -82,6 +88,7 @@ fun DeparturesScreen(
             )
         },
         onOpenTrain = onOpenTrain,
+        onRetry = viewModel::refresh,
         modifier = modifier,
     )
 }
@@ -90,161 +97,145 @@ fun DeparturesScreen(
 fun DeparturesScreenContent(
     state: DeparturesUiState,
     onQueryChange: (String) -> Unit,
-    onSelectSuggestion: (it.ilmiotreno.app.domain.model.StazioneAutocomplete) -> Unit,
+    onSelectSuggestion: (StazioneAutocomplete) -> Unit,
     onClearQuery: () -> Unit,
-    onSelectHabitual: (it.ilmiotreno.app.domain.model.HabitualStation) -> Unit,
+    onSelectHabitual: (HabitualStation) -> Unit,
     onToggleHabitual: () -> Unit,
     onNearest: () -> Unit,
     onOpenTrain: (numero: String) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val semantic = LocalSemanticColors.current
     val radius = IlMioTrenoThemeTokens.CardCornerDp.dp
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "title") {
-            Text(
-                text = "Partenze",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "top-pad") { Spacer(Modifier.height(12.dp)) }
 
-        item(key = "habitual") {
-            HabitualStationChips(
-                params = HabitualStationChipsParams(state.habitualStations),
-                onSelect = onSelectHabitual,
-            )
-        }
-
-        item(key = "search") {
-            StationPicker(
-                params = StationPickerParams(
-                    query = state.query,
-                    suggestions = state.suggestions,
-                    showSuggestions = state.showSuggestions,
-                    placeholder = "Cerca stazione",
-                ),
-                onQueryChange = onQueryChange,
-                onSelect = onSelectSuggestion,
-                onClear = onClearQuery,
-            )
-        }
-
-        item(key = "gps") {
-            NearestStationButton(
-                locating = state.isLocating,
-                onClick = onNearest,
-            )
-        }
-
-        state.nearestHint?.let { hint ->
-            item(key = "nearest-hint") {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = semantic.muted,
+            item(key = "habitual") {
+                HabitualStationChips(
+                    params = HabitualStationChipsParams(state.habitualStations),
+                    onSelect = onSelectHabitual,
                 )
             }
-        }
 
-        state.selectedStation?.let { station ->
-            item(key = "station-header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = TrainLogic.titolo(station.nome),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            text = station.codice,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = semantic.muted,
-                        )
-                    }
-                    IconButton(onClick = onToggleHabitual) {
-                        Icon(
-                            imageVector = if (state.isHabitual) {
-                                Icons.Filled.Star
-                            } else {
-                                Icons.Outlined.StarBorder
-                            },
-                            contentDescription = if (state.isHabitual) {
-                                "Rimuovi abituale"
-                            } else {
-                                "Salva stazione abituale"
-                            },
-                        )
+            item(key = "search") {
+                StationPicker(
+                    params = StationPickerParams(
+                        query = state.query,
+                        suggestions = state.suggestions,
+                        showSuggestions = state.showSuggestions,
+                        placeholder = "Cerca stazione",
+                    ),
+                    onQueryChange = onQueryChange,
+                    onSelect = onSelectSuggestion,
+                    onClear = onClearQuery,
+                )
+            }
+
+            item(key = "gps") {
+                NearestStationButton(
+                    locating = state.isLocating,
+                    onClick = onNearest,
+                )
+            }
+
+            state.nearestHint?.let { hint ->
+                item(key = "nearest-hint") {
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = semantic.muted,
+                    )
+                }
+            }
+
+            state.selectedStation?.let { station ->
+                item(key = "station-header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = TrainLogic.titolo(station.nome),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            Text(
+                                text = station.codice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantic.muted,
+                            )
+                        }
+                        IconButton(onClick = onToggleHabitual) {
+                            Icon(
+                                imageVector = if (state.isHabitual) {
+                                    Icons.Filled.Star
+                                } else {
+                                    Icons.Outlined.StarBorder
+                                },
+                                contentDescription = if (state.isHabitual) {
+                                    "Rimuovi abituale"
+                                } else {
+                                    "Salva stazione abituale"
+                                },
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (state.isLoading) {
-            item(key = "loading") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onBackground)
+            state.error?.let { err ->
+                item(key = "error") {
+                    ErrorRetryCard(message = err, onRetry = onRetry)
                 }
             }
-        }
 
-        state.error?.let { err ->
-            item(key = "error") {
-                Text(text = err, color = semantic.bad, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-
-        if (state.departures.isNotEmpty()) {
-            item(key = "list-header") {
-                Text(
-                    text = "Partenze",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-
-            itemsIndexed(
-                items = state.departures,
-                key = { index, p ->
-                    "${p.compNumeroTreno ?: p.numeroTreno}-$index-${p.compOrarioPartenza}"
-                },
-            ) { index, partenza ->
-                DepartureRow(
-                    partenza = partenza,
-                    shape = when {
-                        index == 0 && state.departures.size == 1 -> RoundedCornerShape(radius)
-                        index == 0 -> RoundedCornerShape(topStart = radius, topEnd = radius)
-                        index == state.departures.lastIndex ->
-                            RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
-                        else -> RoundedCornerShape(0.dp)
+            if (state.departures.isNotEmpty()) {
+                itemsIndexed(
+                    items = state.departures,
+                    key = { index, p ->
+                        "${p.compNumeroTreno ?: p.numeroTreno}-$index-${p.compOrarioPartenza}"
                     },
-                    showDivider = index < state.departures.lastIndex,
-                    onClick = {
-                        val numero = partenza.numeroTreno?.toString()
-                            ?: partenza.compNumeroTreno?.filter { it.isDigit() }
-                        if (!numero.isNullOrBlank()) onOpenTrain(numero)
-                    },
-                )
+                ) { index, partenza ->
+                    DepartureRow(
+                        partenza = partenza,
+                        shape = when {
+                            index == 0 && state.departures.size == 1 -> RoundedCornerShape(radius)
+                            index == 0 -> RoundedCornerShape(topStart = radius, topEnd = radius)
+                            index == state.departures.lastIndex ->
+                                RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
+                            else -> RoundedCornerShape(0.dp)
+                        },
+                        showDivider = index < state.departures.lastIndex,
+                        onClick = {
+                            val numero = partenza.numeroTreno?.toString()
+                                ?: partenza.compNumeroTreno?.filter { it.isDigit() }
+                            if (!numero.isNullOrBlank()) onOpenTrain(numero)
+                        },
+                    )
+                }
             }
+
+            item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
         }
 
-        item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
+        ThinLoadingBar(
+            visible = state.isLoading,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 
 @Composable
-private fun DepartureRow(
+internal fun DepartureRow(
     partenza: PartenzaBoard,
     shape: RoundedCornerShape,
     showDivider: Boolean,
@@ -304,3 +295,73 @@ private fun DepartureRow(
         }
     }
 }
+
+@Preview(name = "Partenze light 1.3", fontScale = 1.3f, showBackground = true, heightDp = 800)
+@Composable
+private fun DeparturesPreviewLight() {
+    IlMioTrenoTheme(darkTheme = false) {
+        DeparturesScreenContent(
+            state = previewDepartures(),
+            onQueryChange = {},
+            onSelectSuggestion = {},
+            onClearQuery = {},
+            onSelectHabitual = {},
+            onToggleHabitual = {},
+            onNearest = {},
+            onOpenTrain = {},
+            onRetry = {},
+        )
+    }
+}
+
+@Preview(
+    name = "Partenze dark 1.3",
+    fontScale = 1.3f,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+    heightDp = 800,
+)
+@Composable
+private fun DeparturesPreviewDark() {
+    IlMioTrenoTheme(darkTheme = true) {
+        DeparturesScreenContent(
+            state = previewDepartures(error = "Rete assente.", loading = true),
+            onQueryChange = {},
+            onSelectSuggestion = {},
+            onClearQuery = {},
+            onSelectHabitual = {},
+            onToggleHabitual = {},
+            onNearest = {},
+            onOpenTrain = {},
+            onRetry = {},
+        )
+    }
+}
+
+private fun previewDepartures(
+    error: String? = null,
+    loading: Boolean = false,
+) = DeparturesUiState(
+    query = "Treviso",
+    selectedStation = StazioneAutocomplete(nome = "TREVISO CENTRALE", codice = "S02700"),
+    habitualStations = listOf(HabitualStation(codice = "S02700", nome = "Treviso Centrale")),
+    departures = listOf(
+        PartenzaBoard(
+            numeroTreno = 2264,
+            destinazione = "UDINE",
+            ritardo = 3,
+            compOrarioPartenza = "17:49",
+            compNumeroTreno = "RV 2264",
+            binarioEffettivoPartenzaDescrizione = "2",
+        ),
+        PartenzaBoard(
+            numeroTreno = 175,
+            destinazione = "VENEZIA SANTA LUCIA",
+            ritardo = 0,
+            compOrarioPartenza = "18:05",
+            compNumeroTreno = "R 175",
+            binarioProgrammatoPartenzaDescrizione = "1",
+        ),
+    ),
+    isLoading = loading,
+    error = error,
+)

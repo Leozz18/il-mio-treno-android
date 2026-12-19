@@ -1,7 +1,12 @@
 package it.ilmiotreno.app.ui
 
-import androidx.compose.foundation.layout.padding
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -21,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +43,7 @@ private enum class AppTab(val label: String, val icon: ImageVector) {
 }
 
 private const val TAB_SETTINGS = -1
+private const val TAB_FADE_MS = 180
 
 @Composable
 fun AppRoot(
@@ -47,6 +54,12 @@ fun AppRoot(
     val semantic = LocalSemanticColors.current
     val showingSettings = selectedTab == TAB_SETTINGS
     val tabs = AppTab.entries
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val screenKey = when {
+        showingSettings -> "settings"
+        selectedTab == AppTab.Partenze.ordinal -> "partenze"
+        else -> "treno"
+    }
 
     BackHandler(enabled = showingSettings) {
         selectedTab = previousTab
@@ -124,19 +137,29 @@ fun AppRoot(
         },
     ) { padding ->
         val contentModifier = Modifier.padding(padding)
-        when {
-            showingSettings -> SettingsScreen(modifier = contentModifier)
-            selectedTab == AppTab.Partenze.ordinal -> DeparturesScreen(
-                onOpenTrain = { numero ->
-                    trainViewModel.openFromDeparture(numero)
-                    selectedTab = AppTab.Treno.ordinal
-                },
-                modifier = contentModifier,
-            )
-            else -> TrainScreen(
-                viewModel = trainViewModel,
-                modifier = contentModifier,
-            )
+        AnimatedContent(
+            targetState = screenKey,
+            transitionSpec = {
+                fadeIn(tween(TAB_FADE_MS)) togetherWith fadeOut(tween(TAB_FADE_MS))
+            },
+            label = "tab-fade",
+        ) { key ->
+            saveableStateHolder.SaveableStateProvider(key) {
+                when (key) {
+                    "settings" -> SettingsScreen(modifier = contentModifier)
+                    "partenze" -> DeparturesScreen(
+                        onOpenTrain = { numero ->
+                            trainViewModel.openFromDeparture(numero)
+                            selectedTab = AppTab.Treno.ordinal
+                        },
+                        modifier = contentModifier,
+                    )
+                    else -> TrainScreen(
+                        viewModel = trainViewModel,
+                        modifier = contentModifier,
+                    )
+                }
+            }
         }
     }
 }

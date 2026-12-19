@@ -115,6 +115,14 @@ class TrainViewModel(
         }
     }
 
+    fun retry() {
+        if (_uiState.value.selectedCorsa != null) {
+            loadAndamento(resetStops = false)
+        } else {
+            search()
+        }
+    }
+
     fun search() {
         val numero = _uiState.value.query.trim()
         if (numero.isEmpty()) {
