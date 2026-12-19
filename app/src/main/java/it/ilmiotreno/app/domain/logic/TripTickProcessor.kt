@@ -96,8 +96,15 @@ object TripTickProcessor {
                         gpsTwo = true
                     }
                 }
-                is AlertEvaluator.AlertEvent.Arrival -> arrival = true
-                is AlertEvaluator.AlertEvent.StopPassed -> stopPassed = true
+                is AlertEvaluator.AlertEvent.Arrival -> {
+                    arrival = true
+                    // Salto da ≥3 fermate a mancanti 0: non emettere TwoStopsAway al tick successivo.
+                    twoStops = true
+                }
+                is AlertEvaluator.AlertEvent.StopPassed -> {
+                    stopPassed = true
+                    twoStops = true
+                }
             }
         }
 

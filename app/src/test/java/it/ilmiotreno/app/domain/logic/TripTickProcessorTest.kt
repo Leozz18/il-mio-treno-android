@@ -91,7 +91,7 @@ class TripTickProcessorTest {
         )
         assertTrue(result.flags.stopPassedFired)
         assertFalse(result.flags.arrivalFired)
-        assertFalse(result.flags.twoStopsAwayFired)
+        assertTrue(result.flags.twoStopsAwayFired)
         assertTrue(result.shouldEndTrip)
         assertEquals(TripTickProcessor.EndReason.STOP_PASSED_HANDLED, result.endReason)
     }
@@ -116,6 +116,49 @@ class TripTickProcessorTest {
         assertTrue(result.events.any { it is AlertEvaluator.AlertEvent.Arrival })
         assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.TwoStopsAway })
         assertFalse(result.events.any { it is AlertEvaluator.AlertEvent.StopPassed })
+        assertTrue(result.flags.twoStopsAwayFired)
+        assertTrue(result.flags.arrivalFired)
+    }
+
+    @Test
+    fun `second tick after Arrival with flags emits no events`() {
+        val t = System.currentTimeMillis()
+        // Tick 1: salto da 3 fermate a mancanti 0 (prossima = discesa Mestre)
+        val and = andamento(
+            mapOf(
+                0 to { copy(partenzaReale = t) },
+                1 to { copy(partenzaReale = t) },
+                2 to { copy(partenzaReale = t) },
+                3 to { copy(partenzaReale = t) },
+                4 to { copy(partenzaReale = t) },
+            ),
+        )
+        val tick1 = TripTickProcessor.process(
+            session(discesa = "VENEZIA MESTRE", twoStops = false, arrival = false),
+            and,
+        )
+        assertEquals(0, tick1.idxDiscesa - tick1.idxProssima)
+        assertEquals(
+            listOf(AlertEvaluator.AlertEvent.Arrival),
+            tick1.events.filter {
+                it is AlertEvaluator.AlertEvent.TwoStopsAway ||
+                    it is AlertEvaluator.AlertEvent.Arrival ||
+                    it is AlertEvaluator.AlertEvent.StopPassed
+            },
+        )
+        assertTrue(tick1.flags.twoStopsAwayFired)
+        assertTrue(tick1.flags.arrivalFired)
+
+        val tick2 = TripTickProcessor.process(
+            session(
+                discesa = "VENEZIA MESTRE",
+                twoStops = tick1.flags.twoStopsAwayFired,
+                arrival = tick1.flags.arrivalFired,
+                stopPassed = tick1.flags.stopPassedFired,
+            ),
+            and,
+        )
+        assertTrue(tick2.events.isEmpty())
     }
 
     @Test
