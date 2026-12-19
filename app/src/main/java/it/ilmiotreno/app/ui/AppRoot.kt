@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +33,8 @@ import it.ilmiotreno.app.ui.screens.DeparturesScreen
 import it.ilmiotreno.app.ui.screens.SettingsScreen
 import it.ilmiotreno.app.ui.screens.TrainScreen
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
+import it.ilmiotreno.app.ui.util.motionSpec
+import it.ilmiotreno.app.ui.util.rememberReduceMotion
 import it.ilmiotreno.app.ui.viewmodel.TrainViewModel
 import org.koin.androidx.compose.koinViewModel
 
@@ -55,6 +56,7 @@ fun AppRoot(
     val showingSettings = selectedTab == TAB_SETTINGS
     val tabs = AppTab.entries
     val saveableStateHolder = rememberSaveableStateHolder()
+    val reduceMotion = rememberReduceMotion()
     val screenKey = when {
         showingSettings -> "settings"
         selectedTab == AppTab.Partenze.ordinal -> "partenze"
@@ -140,7 +142,8 @@ fun AppRoot(
         AnimatedContent(
             targetState = screenKey,
             transitionSpec = {
-                fadeIn(tween(TAB_FADE_MS)) togetherWith fadeOut(tween(TAB_FADE_MS))
+                fadeIn(motionSpec(reduceMotion, TAB_FADE_MS)) togetherWith
+                    fadeOut(motionSpec(reduceMotion, TAB_FADE_MS))
             },
             label = "tab-fade",
         ) { key ->

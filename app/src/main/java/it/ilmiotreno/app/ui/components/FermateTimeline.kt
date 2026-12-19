@@ -3,6 +3,7 @@ package it.ilmiotreno.app.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import it.ilmiotreno.app.ui.theme.IlMioTrenoTheme
 import it.ilmiotreno.app.ui.theme.IlMioTrenoThemeTokens
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
+import it.ilmiotreno.app.ui.theme.TabularTimeStyle
 import it.ilmiotreno.app.ui.viewmodel.TimelineStopUi
 
 @Immutable
@@ -72,7 +75,7 @@ fun FermateTimeline(
         modifier = modifier
             .fillMaxWidth()
             .background(semantic.card, RoundedCornerShape(radius))
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
     ) {
         itemsIndexed(
             items = stops,
@@ -83,6 +86,11 @@ fun FermateTimeline(
                 isFirst = index == 0,
                 isLast = index == stops.lastIndex,
                 lineProgress = timelineSegmentProgress(
+                    index = index,
+                    position = params.continuousPosition,
+                    count = stops.size,
+                ),
+                trainMarkerFraction = trainMarkerFraction(
                     index = index,
                     position = params.continuousPosition,
                     count = stops.size,
@@ -102,6 +110,54 @@ fun timelineSegmentProgress(index: Int, position: Double, count: Int): Float {
     }
 }
 
+/** Frazione 0..1 del marcatore sul segmento uscente, oppure null se il treno non è su questa riga. */
+fun trainMarkerFraction(index: Int, position: Double, count: Int): Float? {
+    if (count <= 0) return null
+    val p = position.coerceIn(0.0, (count - 1).toDouble())
+    val onStop = kotlin.math.abs(p - index) < 0.02
+    if (onStop) return 0f
+    if (index >= count - 1) return null
+    return if (p > index && p < index + 1) (p - index).toFloat() else null
+}
+
+@Composable
+fun PastStopsToggle(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val semantic = LocalSemanticColors.current
+    val label = if (count == 1) "1 fermata passata" else "$count fermate passate"
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics {
+                contentDescription = if (expanded) {
+                    "$label, tocca per nascondere"
+                } else {
+                    "$label, tocca per mostrare"
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = semantic.muted,
+        )
+        Text(
+            text = if (expanded) "Nascondi" else "Mostra",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
+
 @Composable
 fun TimelineStopRow(
     stop: TimelineStopUi,
@@ -109,6 +165,8 @@ fun TimelineStopRow(
     isLast: Boolean,
     lineProgress: Float,
     modifier: Modifier = Modifier,
+    dimmed: Boolean = false,
+    trainMarkerFraction: Float? = null,
 ) {
     val semantic = LocalSemanticColors.current
     val onBg = MaterialTheme.colorScheme.onBackground
@@ -128,6 +186,7 @@ fun TimelineStopRow(
         if (stop.isCurrent) append(", fermata corrente")
         if (stop.isPassed) append(", già passata")
         if (stop.isSuppressed) append(", soppressa")
+        if (dimmed) append(", fuori dal tratto di viaggio")
         stop.timeActual?.let { append(", effettivo $it") }
             ?: stop.timeExpected?.let { append(", previsto $it") }
             ?: stop.timeProgrammed?.let { append(", programmato $it") }
@@ -136,9 +195,10 @@ fun TimelineStopRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .height(IntrinsicSize.Min)
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .alpha(if (dimmed) 0.45f else 1f)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .semantics { contentDescription = talkback },
         verticalAlignment = Alignment.Top,
     ) {
@@ -150,7 +210,7 @@ fun TimelineStopRow(
         ) {
             Canvas(modifier = Modifier.fillMaxHeight().width(3.dp)) {
                 val x = size.width / 2f
-                val midY = 14.dp.toPx()
+                val midY = 12.dp.toPx()
                 if (!isFirst) {
                     drawLine(
                         color = if (stop.isPassed || stop.isCurrent) semantic.ok else semantic.muted,
@@ -182,13 +242,31 @@ fun TimelineStopRow(
                         )
                     }
                 }
+                trainMarkerFraction?.let { fraction ->
+                    val bottom = size.height
+                    val y = if (isLast || fraction <= 0f) {
+                        midY
+                    } else {
+                        midY + (bottom - midY) * fraction.coerceIn(0f, 1f)
+                    }
+                    drawCircle(
+                        color = onBg,
+                        radius = 5.dp.toPx(),
+                        center = Offset(x, y),
+                    )
+                    drawCircle(
+                        color = semantic.card,
+                        radius = 2.4.dp.toPx(),
+                        center = Offset(x, y),
+                    )
+                }
             }
             StopDot(stop = stop)
         }
 
         Spacer(Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f).padding(top = 2.dp, bottom = 4.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(top = 1.dp, bottom = 2.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -204,7 +282,7 @@ fun TimelineStopRow(
                 if (stop.isDiscesa) TagChip("Discesa")
                 if (stop.isSuppressed) TagChip("Soppressa")
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 stop.timeProgrammed?.let { TimeLabel("Prog.", it, semantic.muted) }
                 stop.timeExpected?.let { TimeLabel("Prev.", it, semantic.warn) }
@@ -233,7 +311,7 @@ private fun StopDot(stop: TimelineStopUi) {
     }
     Box(
         modifier = Modifier
-            .padding(top = 6.dp)
+            .padding(top = 4.dp)
             .size(12.dp)
             .background(fill, CircleShape)
             .border(width = if (future || stop.isSuppressed) 1.5.dp else 0.dp, color = stroke, shape = CircleShape),
@@ -258,7 +336,7 @@ private fun TagChip(text: String) {
 private fun TimeLabel(prefix: String, value: String, color: Color) {
     Text(
         text = "$prefix $value",
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.merge(TabularTimeStyle),
         color = color,
     )
 }
@@ -267,12 +345,16 @@ private fun TimeLabel(prefix: String, value: String, color: Color) {
 @Composable
 private fun TimelinePreviewLight() {
     IlMioTrenoTheme(darkTheme = false) {
-        TimelineStopRow(
-            stop = previewStop(passed = false, current = true),
-            isFirst = false,
-            isLast = false,
-            lineProgress = 0.4f,
-        )
+        Column {
+            PastStopsToggle(count = 5, expanded = false, onToggle = {})
+            TimelineStopRow(
+                stop = previewStop(passed = false, current = true),
+                isFirst = false,
+                isLast = false,
+                lineProgress = 0.4f,
+                trainMarkerFraction = 0.4f,
+            )
+        }
     }
 }
 
@@ -285,6 +367,7 @@ private fun TimelinePreviewDark() {
             isFirst = false,
             isLast = true,
             lineProgress = 0f,
+            dimmed = true,
         )
     }
 }

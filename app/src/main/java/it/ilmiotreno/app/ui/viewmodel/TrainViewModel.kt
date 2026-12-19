@@ -67,6 +67,10 @@ data class TrainUiState(
     val requestNotificationPermission: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** Frazione 0..1 da [it.ilmiotreno.app.domain.logic.TrainLogic.tripProgressFraction]. */
+    val tripProgress: Float = 0f,
+    val nextStopName: String? = null,
+    val expectedArrival: String? = null,
 )
 
 /**
@@ -447,7 +451,19 @@ class TrainViewModel(
             )
         }
 
-        val gpsHint = buildGpsHint(state, salitaIdx, indexOfStation(fermate, state.discesa), gps)
+        val discesaIdx = indexOfStation(fermate, state.discesa)
+        val gpsHint = buildGpsHint(state, salitaIdx, discesaIdx, gps)
+        val tripProgress = TrainLogic.tripProgressFraction(
+            fermate = fermate,
+            meta = treno,
+            salitaIndex = salitaIdx,
+            discesaIndex = discesaIdx,
+            gps = gps,
+        ).toFloat()
+        val nextStopName = fermate.getOrNull(avv.prossima)?.let { TrainLogic.titolo(it.stazione) }
+        val expectedArrival = stops.getOrNull(discesaIdx)?.let { stop ->
+            stop.timeActual ?: stop.timeExpected ?: stop.timeProgrammed
+        }
 
         _uiState.update {
             it.copy(
@@ -457,6 +473,9 @@ class TrainViewModel(
                 platformChangedBanner = banner,
                 stops = stops,
                 gpsHint = gpsHint ?: it.gpsHint,
+                tripProgress = tripProgress,
+                nextStopName = nextStopName,
+                expectedArrival = expectedArrival,
             )
         }
     }

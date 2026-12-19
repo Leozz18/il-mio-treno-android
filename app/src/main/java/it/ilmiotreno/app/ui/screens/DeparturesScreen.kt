@@ -29,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,7 @@ import it.ilmiotreno.app.ui.components.ThinLoadingBar
 import it.ilmiotreno.app.ui.theme.IlMioTrenoTheme
 import it.ilmiotreno.app.ui.theme.IlMioTrenoThemeTokens
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
+import it.ilmiotreno.app.ui.theme.TabularTimeStyle
 import it.ilmiotreno.app.ui.viewmodel.DeparturesUiState
 import it.ilmiotreno.app.ui.viewmodel.DeparturesViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -245,47 +248,58 @@ internal fun DepartureRow(
     val binario = partenza.binarioEffettivoPartenzaDescrizione
         ?: partenza.binarioProgrammatoPartenzaDescrizione
         ?: "–"
+    val numero = partenza.compNumeroTreno
+        ?: partenza.numeroTreno?.toString()
+        ?: "—"
+    val orario = partenza.compOrarioPartenza ?: "--:--"
+    val destinazione = TrainLogic.titolo(partenza.destinazione)
     Surface(
         shape = shape,
         color = semantic.card,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = "$orario, $destinazione, treno $numero, binario $binario"
+            },
     ) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(
+                    text = orario,
+                    style = MaterialTheme.typography.headlineMedium.merge(TabularTimeStyle),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = partenza.compNumeroTreno
-                            ?: partenza.numeroTreno?.toString()
-                            ?: "—",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = TrainLogic.titolo(partenza.destinazione),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = semantic.muted,
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = partenza.compOrarioPartenza ?: "--:--",
+                        text = destinazione,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Bin. $binario",
+                        text = numero,
                         style = MaterialTheme.typography.bodySmall,
                         color = semantic.muted,
                     )
                     Spacer(Modifier.height(4.dp))
                     DelayBadge(
                         params = DelayBadgeParams(ritardoMinuti = partenza.ritardo),
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = semantic.line.copy(alpha = 0.7f),
+                ) {
+                    Text(
+                        text = binario,
+                        style = MaterialTheme.typography.titleMedium.merge(TabularTimeStyle),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }

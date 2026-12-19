@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
+import it.ilmiotreno.app.ui.theme.TabularTimeStyle
 
 @Immutable
 data class DelayBadgeParams(
@@ -38,7 +39,7 @@ fun DelayBadge(
 
     Text(
         text = label,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelLarge.merge(TabularTimeStyle),
         fontWeight = FontWeight.SemiBold,
         color = fg,
         modifier = modifier

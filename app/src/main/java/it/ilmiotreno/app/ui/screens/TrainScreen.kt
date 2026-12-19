@@ -15,9 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
@@ -40,6 +45,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -62,10 +70,16 @@ import it.ilmiotreno.app.ui.components.DelayBadgeParams
 import it.ilmiotreno.app.ui.components.ErrorRetryCard
 import it.ilmiotreno.app.ui.components.HabitualTrainChips
 import it.ilmiotreno.app.ui.components.HabitualTrainChipsParams
+import it.ilmiotreno.app.ui.components.PastStopsToggle
 import it.ilmiotreno.app.ui.components.StationDropdownField
 import it.ilmiotreno.app.ui.components.ThinLoadingBar
 import it.ilmiotreno.app.ui.components.TimelineStopRow
+import it.ilmiotreno.app.ui.components.TripInProgressCard
+import it.ilmiotreno.app.ui.components.TripInProgressParams
 import it.ilmiotreno.app.ui.components.timelineSegmentProgress
+import it.ilmiotreno.app.ui.components.trainMarkerFraction
+import it.ilmiotreno.app.ui.util.motionSpec
+import it.ilmiotreno.app.ui.util.rememberReduceMotion
 import it.ilmiotreno.app.ui.theme.IlMioTrenoTheme
 import it.ilmiotreno.app.ui.theme.IlMioTrenoThemeTokens
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
@@ -154,9 +168,38 @@ fun TrainScreenContent(
     val treno = state.treno
     val position = state.avanzamento?.posizione ?: 0.0
     val loading = state.isSearching || state.isLoading
+    val reduceMotion = rememberReduceMotion()
+    val listState = rememberLazyListState()
+    var pastExpanded by rememberSaveable { mutableStateOf(false) }
+    val currentStopIndex = state.stops.indexOfFirst { it.isCurrent }.takeIf { it >= 0 }
+        ?: state.stops.indexOfFirst { !it.isPassed }.takeIf { it >= 0 }
+        ?: 0
+    val pastCount = currentStopIndex.coerceAtMost(state.stops.size)
+    val salitaIndex = state.stops.indexOfFirst { it.isSalita }
+    val discesaIndex = state.stops.indexOfFirst { it.isDiscesa }
+    val segmentLo = if (salitaIndex >= 0 && discesaIndex >= 0) minOf(salitaIndex, discesaIndex) else -1
+    val segmentHi = if (salitaIndex >= 0 && discesaIndex >= 0) maxOf(salitaIndex, discesaIndex) else -1
+
+    LaunchedEffect(state.stops.getOrNull(currentStopIndex)?.key, pastExpanded, state.isTripActive, treno != null) {
+        if (treno == null || state.stops.isEmpty()) return@LaunchedEffect
+        var prefix = 1
+        prefix += if (state.isTripActive) 2 else 2
+        if (state.error != null) prefix += 1
+        prefix += 1
+        prefix += 3
+        if (pastCount > 0) prefix += 1
+        val visibleOffset = if (!pastExpanded && pastCount > 0) 0 else currentStopIndex
+        val target = prefix + visibleOffset
+        if (reduceMotion) {
+            listState.scrollToItem(target)
+        } else {
+            listState.animateScrollToItem(target)
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
@@ -164,44 +207,43 @@ fun TrainScreenContent(
         ) {
             item(key = "top-pad") { Spacer(Modifier.height(12.dp)) }
 
-            item(key = "habitual") {
-                HabitualTrainChips(
-                    params = HabitualTrainChipsParams(state.habitualTrains),
-                    onSelect = onSelectHabitual,
-                )
-            }
-
-            item(key = "search") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = onQueryChange,
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        placeholder = { Text("Numero treno") },
-                        shape = RoundedCornerShape(radius),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                            unfocusedBorderColor = semantic.line,
-                            focusedContainerColor = semantic.card,
-                            unfocusedContainerColor = semantic.card,
+            if (state.isTripActive) {
+                item(key = "trip-card") {
+                    TripInProgressCard(
+                        params = TripInProgressParams(
+                            progress = state.tripProgress,
+                            nextStop = state.nextStopName,
+                            delayMinutes = treno?.ritardo ?: 0,
+                            expectedArrival = state.expectedArrival,
+                            nonPartito = treno?.nonPartito == true,
+                            arrivato = treno?.arrivato == true,
                         ),
                     )
-                    Button(
-                        onClick = onSearch,
-                        enabled = !state.isSearching,
-                        shape = RoundedCornerShape(radius),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
-                        ),
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = "Cerca")
-                    }
+                }
+                item(key = "compact-search") {
+                    CompactSearchRow(
+                        query = state.query,
+                        searching = state.isSearching,
+                        habitual = state.habitualTrains,
+                        onQueryChange = onQueryChange,
+                        onSearch = onSearch,
+                        onSelectHabitual = onSelectHabitual,
+                    )
+                }
+            } else {
+                item(key = "habitual") {
+                    HabitualTrainChips(
+                        params = HabitualTrainChipsParams(state.habitualTrains),
+                        onSelect = onSelectHabitual,
+                    )
+                }
+                item(key = "search") {
+                    SearchRow(
+                        query = state.query,
+                        searching = state.isSearching,
+                        onQueryChange = onQueryChange,
+                        onSearch = onSearch,
+                    )
                 }
             }
 
@@ -212,8 +254,13 @@ fun TrainScreenContent(
             }
 
             if (treno != null) {
-                state.platformChangedBanner?.let { banner ->
-                    item(key = "platform-banner") {
+                item(key = "platform-banner") {
+                    AnimatedVisibility(
+                        visible = state.platformChangedBanner != null,
+                        enter = fadeIn(motionSpec(reduceMotion, 180)),
+                        exit = fadeOut(motionSpec(reduceMotion, 140)),
+                    ) {
+                        val banner = state.platformChangedBanner.orEmpty()
                         Surface(
                             onClick = onDismissBanner,
                             shape = RoundedCornerShape(radius),
@@ -235,7 +282,9 @@ fun TrainScreenContent(
                     Surface(
                         shape = RoundedCornerShape(radius),
                         color = semantic.card,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(animationSpec = motionSpec(reduceMotion, 220)),
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -349,16 +398,42 @@ fun TrainScreenContent(
                     }
                 }
 
+                if (pastCount > 0) {
+                    item(key = "past-toggle") {
+                        Surface(
+                            color = semantic.card,
+                            shape = RoundedCornerShape(topStart = radius, topEnd = radius),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            PastStopsToggle(
+                                count = pastCount,
+                                expanded = pastExpanded,
+                                onToggle = { pastExpanded = !pastExpanded },
+                            )
+                        }
+                    }
+                }
+
+                val visibleStops = if (!pastExpanded && pastCount > 0) {
+                    state.stops.drop(pastCount)
+                } else {
+                    state.stops
+                }
+                val indexOffset = if (!pastExpanded && pastCount > 0) pastCount else 0
+
                 itemsIndexed(
-                    items = state.stops,
+                    items = visibleStops,
                     key = { _, stop -> stop.key },
-                ) { index, stop ->
+                ) { visibleIndex, stop ->
+                    val index = visibleIndex + indexOffset
+                    val isFirstVisible = visibleIndex == 0 && pastCount == 0
+                    val isFirstAfterToggle = visibleIndex == 0 && pastCount > 0 && !pastExpanded
                     Surface(
                         color = semantic.card,
                         shape = when {
-                            index == 0 && state.stops.size == 1 -> RoundedCornerShape(radius)
-                            index == 0 -> RoundedCornerShape(topStart = radius, topEnd = radius)
-                            index == state.stops.lastIndex ->
+                            visibleStops.size == 1 && pastCount == 0 -> RoundedCornerShape(radius)
+                            isFirstVisible -> RoundedCornerShape(topStart = radius, topEnd = radius)
+                            visibleIndex == visibleStops.lastIndex ->
                                 RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
                             else -> RoundedCornerShape(0.dp)
                         },
@@ -366,9 +441,15 @@ fun TrainScreenContent(
                     ) {
                         TimelineStopRow(
                             stop = stop,
-                            isFirst = index == 0,
+                            isFirst = index == 0 || isFirstAfterToggle,
                             isLast = index == state.stops.lastIndex,
                             lineProgress = timelineSegmentProgress(
+                                index = index,
+                                position = position,
+                                count = state.stops.size,
+                            ),
+                            dimmed = segmentLo >= 0 && (index < segmentLo || index > segmentHi),
+                            trainMarkerFraction = trainMarkerFraction(
                                 index = index,
                                 position = position,
                                 count = state.stops.size,
@@ -401,6 +482,73 @@ fun TrainScreenContent(
                 corse = state.corse,
                 onSelect = onSelectCorsa,
                 onDismiss = onDismissCorse,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchRow(
+    query: String,
+    searching: Boolean,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+) {
+    val semantic = LocalSemanticColors.current
+    val radius = IlMioTrenoThemeTokens.CardCornerDp.dp
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            placeholder = { Text("Numero treno") },
+            shape = RoundedCornerShape(radius),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.onBackground,
+                unfocusedBorderColor = semantic.line,
+                focusedContainerColor = semantic.card,
+                unfocusedContainerColor = semantic.card,
+            ),
+        )
+        Button(
+            onClick = onSearch,
+            enabled = !searching,
+            shape = RoundedCornerShape(radius),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.onBackground,
+                contentColor = MaterialTheme.colorScheme.background,
+            ),
+        ) {
+            Icon(Icons.Default.Search, contentDescription = "Cerca")
+        }
+    }
+}
+
+@Composable
+private fun CompactSearchRow(
+    query: String,
+    searching: Boolean,
+    habitual: List<HabitualTrain>,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onSelectHabitual: (HabitualTrain) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SearchRow(
+            query = query,
+            searching = searching,
+            onQueryChange = onQueryChange,
+            onSearch = onSearch,
+        )
+        if (habitual.isNotEmpty()) {
+            HabitualTrainChips(
+                params = HabitualTrainChipsParams(habitual),
+                onSelect = onSelectHabitual,
             )
         }
     }
@@ -491,7 +639,11 @@ private fun TrainPreviewLight() {
 private fun TrainPreviewDark() {
     IlMioTrenoTheme(darkTheme = true) {
         TrainScreenContent(
-            state = previewTrainState(error = "Servizio orari non disponibile.", loading = true),
+            state = previewTrainState(
+                error = "Servizio orari non disponibile.",
+                loading = true,
+                tripActive = true,
+            ),
             onQueryChange = {},
             onSearch = {},
             onRetry = {},
@@ -544,6 +696,7 @@ private fun previewCorse() = listOf(
 private fun previewTrainState(
     error: String? = null,
     loading: Boolean = false,
+    tripActive: Boolean = false,
 ) = TrainUiState(
     query = "2264",
     habitualTrains = listOf(HabitualTrain(numero = "2264", salita = "Venezia", discesa = "Udine")),
@@ -565,6 +718,18 @@ private fun previewTrainState(
         TimelineStopUi("s2", "Udine", "18:41", "18:46", null, false, false, false, true, false),
     ),
     isHabitual = true,
+    isTripActive = tripActive,
     isLoading = loading,
     error = error,
+    tripProgress = 0.42f,
+    nextStopName = "Treviso Centrale",
+    expectedArrival = "18:46",
+    avanzamento = it.ilmiotreno.app.domain.model.Avanzamento(
+        posizione = 1.4,
+        prossima = 1,
+        da = 0,
+        frazione = 0.4,
+        stato = "in-viaggio",
+        fonte = "orario",
+    ),
 )
