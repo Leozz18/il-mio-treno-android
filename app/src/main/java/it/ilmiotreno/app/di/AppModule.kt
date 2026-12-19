@@ -14,6 +14,7 @@ import it.ilmiotreno.app.data.repository.PreferencesRepository
 import it.ilmiotreno.app.data.repository.TrainRepository
 import it.ilmiotreno.app.data.repository.TripRepository
 import it.ilmiotreno.app.notifications.AlertNotifier
+import it.ilmiotreno.app.ui.theme.AppearanceStore
 import it.ilmiotreno.app.ui.viewmodel.DeparturesViewModel
 import it.ilmiotreno.app.ui.viewmodel.SettingsViewModel
 import it.ilmiotreno.app.ui.viewmodel.TrainViewModel
@@ -85,7 +86,9 @@ val appModule = module {
 
     single { AlertNotifier(androidContext()) }
 
+    single { AppearanceStore(androidContext()) }
+
     viewModel { TrainViewModel(get(), get(), get(), get()) }
     viewModel { DeparturesViewModel(get(), get(), get()) }
-    viewModel { SettingsViewModel(androidContext()) }
+    viewModel { SettingsViewModel(androidContext(), get()) }
 }

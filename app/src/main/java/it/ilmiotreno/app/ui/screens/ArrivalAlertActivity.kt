@@ -143,8 +143,8 @@ fun ArrivalAlertContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(radius),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onBackground,
-                    contentColor = MaterialTheme.colorScheme.background,
+                    containerColor = LocalSemanticColors.current.accent,
+                    contentColor = LocalSemanticColors.current.onAccent,
                 ),
             ) {
                 Text("Chiudi")

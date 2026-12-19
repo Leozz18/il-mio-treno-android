@@ -76,7 +76,7 @@ fun TripInProgressCard(
             LinearProgressIndicator(
                 progress = { animatedProgress },
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.onBackground,
+                color = semantic.accent,
                 trackColor = semantic.line,
             )
             Row(

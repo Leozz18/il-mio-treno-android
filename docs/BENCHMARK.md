@@ -5,7 +5,7 @@
 | Variante | Dimensione tipica | Note |
 |----------|-------------------|------|
 | debug | ~19 MB | LeakCanary, non minificato |
-| release | ~1,9 MB | R8 minify + shrink resources |
+| release | 2 803 448 B (fase 2) → 2 843 283 B (fase 3) | Inter + Haze 1.5.4; prima del font 2 254 816 B |
 
 ## Cosa è già in progetto
 
@@ -33,4 +33,6 @@ Compila dopo aver eseguito i test sul telefono:
 | Memoria dopo 10 min viaggio | stabile, no leak | LeakCanary | |
 | Batteria 30 min viaggio (schermo off) | impatto contenuto | Battery Historian / Stats | polling adattivo, no wakelock |
 
-Finché i Macrobenchmark non sono stati eseguiti su hardware, i valori restano “da misurare”; la release APK già dimostra footprint piccolo (~1,9 MB) e pipeline R8/Baseline Profile attiva.
+Finché i Macrobenchmark non sono stati eseguiti su hardware, i valori restano “da misurare”.
+
+Fase UI 3: Haze 1.5.4 sulle barre. Telefono non collegato in questa sessione, quindi scroll/startup con vetro non sono stati misurati; l’interruttore resta acceso di default solo su API ≥ 33 non low-RAM. Se un Macrobenchmark successivo mostra perdita di frame, spegnere il default.

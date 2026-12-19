@@ -112,6 +112,40 @@ Analisi API e parità PWA: **[docs/STEP0_ANALISI.md](docs/STEP0_ANALISI.md)**
 
 ---
 
+## Design system
+
+Stile minimale: card con raggio **18 dp**, tipografia **Inter** (licenza OFL in `docs/licenses/Inter-OFL.txt`), cifre tabellari (`tnum`) su orari, ritardi e binario.
+
+### Token
+
+| Token | Ruolo |
+|-------|--------|
+| `SemanticColors.ok / warn / bad` | Stati fissi, indipendenti dal tema |
+| `SemanticColors.accent` / `onAccent` | Progresso viaggio, chip, pulsante principale, accento notifica |
+| `muted`, `line`, `card` | Gerarchia e superfici |
+| `LocalEffectsEnabled` | Vetro sulle barre, se il dispositivo lo consente |
+
+### Preset
+
+- **Classico**: monocromatico originale
+- **Colore dinamico**: Material You, solo Android 12+
+- **Verde ferrovia**, **Blu notte**, **Ambra**, **Grafite**
+- Modalità **chiaro / scuro / automatico** e **Nero AMOLED**
+- Scelta salvata in DataStore (`AppearanceStore`), sezione **Aspetto** in Impostazioni
+
+### Vetro
+
+Effetto sperimentale solo su **TopAppBar** e **NavigationBar**, con [Haze](https://github.com/chrisbanes/haze) **1.5.4** (`hazeSource` + `hazeEffect`). Haze 2.x e il modulo `haze-glass` richiedono Compose più recente di questo progetto, quindi non sono usati.
+
+Regole:
+
+- Card binario e dati critici restano su superfici piene
+- Fallback a superficie semitrasparente sotto API 33, con risparmio energetico e con “rimuovi animazioni”
+- Interruttore **Effetti grafici** in Impostazioni: acceso di default solo se API ≥ 33 e il device non è low-RAM
+- Non applicare il vetro a card, timeline o targa binario
+
+---
+
 ## Permessi Android (perché servono)
 
 | Permesso | Motivo |

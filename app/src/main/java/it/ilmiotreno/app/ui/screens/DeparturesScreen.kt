@@ -61,6 +61,7 @@ fun DeparturesScreen(
     onOpenTrain: (numero: String) -> Unit,
     viewModel: DeparturesViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -93,6 +94,7 @@ fun DeparturesScreen(
         onOpenTrain = onOpenTrain,
         onRetry = viewModel::refresh,
         modifier = modifier,
+        contentPadding = contentPadding,
     )
 }
 
@@ -108,6 +110,7 @@ fun DeparturesScreenContent(
     onOpenTrain: (numero: String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
 ) {
     val semantic = LocalSemanticColors.current
     val radius = IlMioTrenoThemeTokens.CardCornerDp.dp
@@ -117,6 +120,7 @@ fun DeparturesScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
+            contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "top-pad") { Spacer(Modifier.height(12.dp)) }

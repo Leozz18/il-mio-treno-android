@@ -35,6 +35,8 @@ data class SemanticColors(
     val muted: Color,
     val line: Color,
     val card: Color,
+    val accent: Color,
+    val onAccent: Color,
 )
 
 val LocalSemanticColors = staticCompositionLocalOf {
@@ -45,5 +47,9 @@ val LocalSemanticColors = staticCompositionLocalOf {
         muted = LightColors.Muted,
         line = LightColors.Line,
         card = LightColors.Card,
+        accent = LightColors.Text,
+        onAccent = LightColors.Card,
     )
 }
+
+val LocalEffectsEnabled = staticCompositionLocalOf { false }

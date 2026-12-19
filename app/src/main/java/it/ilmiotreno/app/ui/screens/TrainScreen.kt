@@ -92,6 +92,7 @@ import org.koin.androidx.compose.koinViewModel
 fun TrainScreen(
     viewModel: TrainViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -142,6 +143,7 @@ fun TrainScreen(
         onToggleHabitual = viewModel::toggleHabitual,
         onDismissBanner = viewModel::dismissPlatformBanner,
         modifier = modifier,
+        contentPadding = contentPadding,
     )
 }
 
@@ -162,6 +164,7 @@ fun TrainScreenContent(
     onToggleHabitual: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
 ) {
     val semantic = LocalSemanticColors.current
     val radius = IlMioTrenoThemeTokens.CardCornerDp.dp
@@ -203,6 +206,7 @@ fun TrainScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
+            contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "top-pad") { Spacer(Modifier.height(12.dp)) }
@@ -378,7 +382,12 @@ fun TrainScreenContent(
                                 containerColor = if (state.isTripActive) {
                                     semantic.bad
                                 } else {
-                                    MaterialTheme.colorScheme.onBackground
+                                    semantic.accent
+                                },
+                                contentColor = if (state.isTripActive) {
+                                    MaterialTheme.colorScheme.background
+                                } else {
+                                    semantic.onAccent
                                 },
                             ),
                         ) {
@@ -520,8 +529,8 @@ private fun SearchRow(
             enabled = !searching,
             shape = RoundedCornerShape(radius),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.onBackground,
-                contentColor = MaterialTheme.colorScheme.background,
+                containerColor = semantic.accent,
+                contentColor = semantic.onAccent,
             ),
         ) {
             Icon(Icons.Default.Search, contentDescription = "Cerca")

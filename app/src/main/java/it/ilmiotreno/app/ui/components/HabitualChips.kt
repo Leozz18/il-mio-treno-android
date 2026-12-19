@@ -54,10 +54,13 @@ fun HabitualTrainChips(
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = AssistChipDefaults.assistChipColors(
-                    containerColor = semantic.card,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = semantic.accent.copy(alpha = 0.12f),
+                    labelColor = semantic.accent,
                 ),
-                border = AssistChipDefaults.assistChipBorder(enabled = true),
+                border = AssistChipDefaults.assistChipBorder(
+                    enabled = true,
+                    borderColor = semantic.accent.copy(alpha = 0.45f),
+                ),
                 modifier = Modifier.padding(vertical = 2.dp),
             )
         }
@@ -89,10 +92,13 @@ fun HabitualStationChips(
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = AssistChipDefaults.assistChipColors(
-                    containerColor = semantic.card,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = semantic.accent.copy(alpha = 0.12f),
+                    labelColor = semantic.accent,
                 ),
-                border = AssistChipDefaults.assistChipBorder(enabled = true),
+                border = AssistChipDefaults.assistChipBorder(
+                    enabled = true,
+                    borderColor = semantic.accent.copy(alpha = 0.45f),
+                ),
             )
         }
     }

@@ -110,6 +110,7 @@ object TripNotificationRenderer {
 
         return NotificationCompat.Builder(app, NotificationChannels.ONGOING)
             .setSmallIcon(R.drawable.ic_stat_train)
+            .setColor(it.ilmiotreno.app.ui.theme.AppearanceStore.notificationAccent(app))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -170,6 +171,12 @@ object TripNotificationRenderer {
 
             builderClass.getMethod("setSmallIcon", Int::class.javaPrimitiveType)
                 .invoke(builder, R.drawable.ic_stat_train)
+            try {
+                builderClass.getMethod("setColor", Int::class.javaPrimitiveType)
+                    .invoke(builder, it.ilmiotreno.app.ui.theme.AppearanceStore.notificationAccent(app))
+            } catch (_: Throwable) {
+                // colore accento opzionale
+            }
             builderClass.getMethod("setContentTitle", CharSequence::class.java)
                 .invoke(builder, title)
             builderClass.getMethod("setContentText", CharSequence::class.java)

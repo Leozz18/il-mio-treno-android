@@ -10,6 +10,10 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import it.ilmiotreno.app.ui.theme.AppearanceSettings
+import it.ilmiotreno.app.ui.theme.AppearanceStore
+import it.ilmiotreno.app.ui.theme.ThemeMode
+import it.ilmiotreno.app.ui.theme.ThemePreset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,23 +25,35 @@ data class SettingsUiState(
     val fullScreenIntentAllowed: Boolean = true,
     val batteryOptimizationExempt: Boolean = false,
     val appPackage: String = "",
+    val appearance: AppearanceSettings = AppearanceSettings(),
+    val effectsDefaultOn: Boolean = false,
+    val dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 )
 
 /**
- * Stato permessi e guide batteria (Nothing OS / CMF Phone 2 Pro).
- * Koin: `viewModel { SettingsViewModel(androidContext()) }`
+ * Stato permessi, aspetto e guide batteria (Nothing OS / CMF Phone 2 Pro).
+ * Koin: `viewModel { SettingsViewModel(androidContext(), get()) }`
  */
 class SettingsViewModel(
     private val appContext: Context,
+    private val appearanceStore: AppearanceStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        SettingsUiState(appPackage = appContext.packageName),
+        SettingsUiState(
+            appPackage = appContext.packageName,
+            effectsDefaultOn = appearanceStore.deviceSupportsEffects(),
+        ),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
         refresh()
+        viewModelScope.launch {
+            appearanceStore.settings.collect { appearance ->
+                _uiState.update { it.copy(appearance = appearance) }
+            }
+        }
     }
 
     fun refresh() {
@@ -52,9 +68,26 @@ class SettingsViewModel(
                     fullScreenIntentAllowed = fsi,
                     batteryOptimizationExempt = battery,
                     appPackage = appContext.packageName,
+                    effectsDefaultOn = appearanceStore.deviceSupportsEffects(),
                 )
             }
         }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { appearanceStore.setMode(mode) }
+    }
+
+    fun setThemePreset(preset: ThemePreset) {
+        viewModelScope.launch { appearanceStore.setPreset(preset) }
+    }
+
+    fun setAmoled(enabled: Boolean) {
+        viewModelScope.launch { appearanceStore.setAmoled(enabled) }
+    }
+
+    fun setEffectsEnabled(enabled: Boolean) {
+        viewModelScope.launch { appearanceStore.setEffectsEnabled(enabled) }
     }
 
     fun openAppNotificationSettings(): Intent =
@@ -99,7 +132,6 @@ class SettingsViewModel(
                 as android.app.NotificationManager
             nm.canUseFullScreenIntent()
         } catch (_: Exception) {
-            // Fallback AppOps se API non esposta sul device
             try {
                 val appOps = appContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
                 val mode = appOps.unsafeCheckOpNoThrow(

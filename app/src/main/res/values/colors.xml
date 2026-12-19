@@ -3,4 +3,5 @@
     <color name="brand_light">#F5F5F5</color>
     <color name="bg_light">#F4F4F5</color>
     <color name="bg_dark">#0A0A0A</color>
+    <color name="notification_accent">#111111</color>
 </resources>

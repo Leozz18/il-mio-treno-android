@@ -11,13 +11,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -34,10 +40,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.ilmiotreno.app.ui.theme.IlMioTrenoTheme
 import it.ilmiotreno.app.ui.theme.IlMioTrenoThemeTokens
 import it.ilmiotreno.app.ui.theme.LocalSemanticColors
+import it.ilmiotreno.app.ui.theme.ThemeMode
+import it.ilmiotreno.app.ui.theme.ThemePreset
+import it.ilmiotreno.app.ui.theme.label
 import it.ilmiotreno.app.ui.viewmodel.SettingsUiState
 import it.ilmiotreno.app.ui.viewmodel.SettingsViewModel
+import androidx.compose.ui.tooling.preview.Preview
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -45,6 +56,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -83,8 +95,13 @@ fun SettingsScreen(
             runCatching { context.startActivity(viewModel.openBatteryOptimizationSettings()) }
                 .onFailure { context.startActivity(viewModel.openBatterySettingsFallback()) }
         },
+        onThemeMode = viewModel::setThemeMode,
+        onThemePreset = viewModel::setThemePreset,
+        onAmoled = viewModel::setAmoled,
+        onEffects = viewModel::setEffectsEnabled,
         modifier = modifier,
         scrollState = scrollState,
+        contentPadding = contentPadding,
     )
 }
 
@@ -95,8 +112,13 @@ fun SettingsScreenContent(
     onOpenNotificationSettings: () -> Unit,
     onOpenFullScreenIntent: () -> Unit,
     onOpenBattery: () -> Unit,
+    onThemeMode: (ThemeMode) -> Unit = {},
+    onThemePreset: (ThemePreset) -> Unit = {},
+    onAmoled: (Boolean) -> Unit = {},
+    onEffects: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val semantic = LocalSemanticColors.current
     val radius = IlMioTrenoThemeTokens.CardCornerDp.dp
@@ -105,12 +127,21 @@ fun SettingsScreenContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
+            .padding(contentPadding)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             text = "Impostazioni",
             style = MaterialTheme.typography.headlineMedium,
+        )
+
+        AppearanceSection(
+            state = state,
+            onThemeMode = onThemeMode,
+            onThemePreset = onThemePreset,
+            onAmoled = onAmoled,
+            onEffects = onEffects,
         )
 
         SettingsCard(title = "Notifiche") {
@@ -133,8 +164,8 @@ fun SettingsScreenContent(
                     onClick = onRequestNotifications,
                     shape = RoundedCornerShape(radius),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background,
+                        containerColor = semantic.accent,
+                        contentColor = semantic.onAccent,
                     ),
                 ) {
                     Text(if (state.notificationsGranted) "Rivedi permesso" else "Consenti notifiche")
@@ -193,8 +224,8 @@ fun SettingsScreenContent(
                 shape = RoundedCornerShape(radius),
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onBackground,
-                    contentColor = MaterialTheme.colorScheme.background,
+                    containerColor = semantic.accent,
+                    contentColor = semantic.onAccent,
                 ),
             ) {
                 Text("Richiedi esenzione batteria")
@@ -282,5 +313,148 @@ private fun BatteryGuideSteps() {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceSection(
+    state: SettingsUiState,
+    onThemeMode: (ThemeMode) -> Unit,
+    onThemePreset: (ThemePreset) -> Unit,
+    onAmoled: (Boolean) -> Unit,
+    onEffects: (Boolean) -> Unit,
+) {
+    val semantic = LocalSemanticColors.current
+    val appearance = state.appearance
+    val effectsOn = appearance.effectsEnabled ?: state.effectsDefaultOn
+    SettingsCard(title = "Aspetto") {
+        Text("Tema", style = MaterialTheme.typography.labelLarge, color = semantic.muted)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeMode.entries.forEach { mode ->
+                val label = when (mode) {
+                    ThemeMode.Light -> "Chiaro"
+                    ThemeMode.Dark -> "Scuro"
+                    ThemeMode.Auto -> "Automatico"
+                }
+                FilterChip(
+                    selected = appearance.mode == mode,
+                    onClick = { onThemeMode(mode) },
+                    label = { Text(label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = semantic.accent,
+                        selectedLabelColor = semantic.onAccent,
+                    ),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Palette", style = MaterialTheme.typography.labelLarge, color = semantic.muted)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemePreset.entries.forEach { preset ->
+                val enabled = preset != ThemePreset.Dynamic || state.dynamicColorAvailable
+                FilterChip(
+                    selected = appearance.preset == preset,
+                    onClick = { onThemePreset(preset) },
+                    enabled = enabled,
+                    label = { Text(preset.label()) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = semantic.accent,
+                        selectedLabelColor = semantic.onAccent,
+                    ),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Nero AMOLED", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Sfondo nero pieno in tema scuro",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semantic.muted,
+                )
+            }
+            Switch(checked = appearance.amoled, onCheckedChange = onAmoled)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Effetti grafici", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Vetro sulle barre. Si spegne con risparmio energetico o animazioni rimosse.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semantic.muted,
+                )
+            }
+            Switch(checked = effectsOn, onCheckedChange = onEffects)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Anteprima", style = MaterialTheme.typography.labelLarge, color = semantic.muted)
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            shape = RoundedCornerShape(IlMioTrenoThemeTokens.CardCornerDp.dp),
+            color = semantic.card,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Il mio treno", style = MaterialTheme.typography.titleMedium)
+                Button(
+                    onClick = {},
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = semantic.accent,
+                        contentColor = semantic.onAccent,
+                    ),
+                ) { Text("Pulsante principale") }
+                Text(
+                    text = "ok · warn · bad restano indipendenti dal tema",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semantic.muted,
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Impostazioni light 1.3", fontScale = 1.3f, showBackground = true, heightDp = 900)
+@Composable
+private fun SettingsPreviewLight() {
+    IlMioTrenoTheme(darkTheme = false) {
+        SettingsScreenContent(
+            state = SettingsUiState(notificationsGranted = true, batteryOptimizationExempt = true),
+            onRequestNotifications = {},
+            onOpenNotificationSettings = {},
+            onOpenFullScreenIntent = {},
+            onOpenBattery = {},
+        )
+    }
+}
+
+@Preview(
+    name = "Impostazioni dark 1.3",
+    fontScale = 1.3f,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+    heightDp = 900,
+)
+@Composable
+private fun SettingsPreviewDark() {
+    IlMioTrenoTheme(darkTheme = true) {
+        SettingsScreenContent(
+            state = SettingsUiState(),
+            onRequestNotifications = {},
+            onOpenNotificationSettings = {},
+            onOpenFullScreenIntent = {},
+            onOpenBattery = {},
+        )
     }
 }
